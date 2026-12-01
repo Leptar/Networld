@@ -61,6 +61,16 @@ namespace networld {
          */
         virtual void destroyBody(uint64_t body_handle) = 0;
 
+        /**
+         * test a motion in certain context
+         * @param body_handle body's id
+         * @param from_pos starting position
+         * @param from_rot starting rotation
+         * @param motion direction
+         * @param out_result Motion struct result of test motion
+         * @param margin margin value of motion
+         * @return bool if test passed or abort
+         */
         virtual bool test_motion(
             uint64_t body_handle,
             const Vec3& from_pos,
@@ -69,8 +79,27 @@ namespace networld {
             MotionResult& out_result,
             float margin = 0.001f) = 0;
 
+        /**
+         * cast a ray from a point to another
+         * @param from starting position
+         * @param to end position
+         * @param collision_mask mask to know what to ignore or not
+         * @param hit hit result
+         * @return bool if test passed or abort
+         */
         virtual bool raycast(const Vec3& from, const Vec3& to, uint32_t collision_mask, RaycastHit& hit) = 0;
 
+        /**
+         * cast a shape from a position and rotation to a direction
+         * @param shape type of shape
+         * @param from_pos starting position
+         * @param from_rot starting rotation
+         * @param motion direction
+         * @param collision_mask mask to know what to ignore or not
+         * @param out_result result from motion cast
+         * @param margin margin value for motion
+         * @return bool if test passed or abort
+         */
         virtual bool shapecast(
             const PhysicsShapeDesc& shape,
             const Vec3& from_pos,
