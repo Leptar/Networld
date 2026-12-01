@@ -7,8 +7,18 @@ env = SConscript("godot-cpp/SConstruct")
 VariantDir("build/src", "src", duplicate=0)
 VariantDir("build/thirdparty", "thirdparty", duplicate=0)
 
+def collect_cpp_sources(root_dir, build_dir):
+    files = []
+    for root, _, filenames in os.walk(root_dir):
+        for filename in sorted(filenames):
+            if filename.endswith(".cpp"):
+                rel_path = os.path.relpath(os.path.join(root, filename), root_dir)
+                files.append(os.path.join(build_dir, rel_path).replace("\\", "/"))
+    return files
+
+
 env.Append(CPPPATH=["src/", "src/core/", "src/godot/"])
-sources = Glob("build/src/*.cpp") + Glob("build/src/core/*.cpp") + Glob("build/src/godot/*.cpp")
+sources = collect_cpp_sources("src", "build/src")
 
 env.Append(CPPPATH=["thirdparty/flecs"])
 sources.append("build/thirdparty/flecs/flecs.c")

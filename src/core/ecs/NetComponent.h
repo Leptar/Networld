@@ -13,7 +13,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
-#include "INetTransport.h"
+#include "net/INetTransport.h"
 
 namespace networld {
 

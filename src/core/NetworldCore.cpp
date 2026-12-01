@@ -3,12 +3,12 @@
 //
 
 #include "NetworldCore.h"
-#include "NetComponent.h"
+#include "ecs/NetComponent.h"
 #include <cstdio>
 #include <algorithm>
-#include "ClientRole.h"
-#include "../../thirdparty/flecs/flecs.h"
-#include "ServerRole.h"
+#include "roles/ClientRole.h"
+#include "flecs.h"
+#include "roles/ServerRole.h"
 
 namespace networld {
 

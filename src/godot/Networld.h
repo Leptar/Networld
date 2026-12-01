@@ -11,7 +11,7 @@
 #include <memory>
 #include "flecs.h"
 #include "NetworldCore.h"
-#include "../core/INetTransport.h"
+#include "net/INetTransport.h"
 #include "godot_cpp/classes/node3d.hpp"
 
 namespace godot {

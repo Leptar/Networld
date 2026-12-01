@@ -9,7 +9,7 @@
 #include <vector>
 #include <cstring>
 #include <type_traits>
-#include "NetComponent.h"
+#include "ecs/NetComponent.h"
 #include "NetStream.h"
 
 namespace networld {

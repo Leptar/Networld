@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
-#include "../../thirdparty/flecs/flecs.h"
-#include "../core/NetComponent.h"
+#include "flecs.h"
+#include "ecs/NetComponent.h"
 
 namespace networld {
 

@@ -8,13 +8,13 @@
 #include <optional>
 #include <vector>
 
-#include "deserialization.h"
-#include "NetBatch.h"
-#include "NetComponent.h"
+#include "serialization/deserialization.h"
+#include "serialization/NetBatch.h"
+#include "ecs/NetComponent.h"
 #include "PacketDispatcher.h"
-#include "serialization.h"
-#include "StreamReader.h"
-#include "StreamWriter.h"
+#include "serialization/serialization.h"
+#include "serialization/StreamReader.h"
+#include "serialization/StreamWriter.h"
 
 namespace networld {
 

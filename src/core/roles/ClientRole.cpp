@@ -4,7 +4,7 @@
 
 #include "ClientRole.h"
 #include <ranges>
-#include "NetMessage.h"
+#include "net/NetMessage.h"
 #include "NetworldCore.h"
 
 namespace networld {

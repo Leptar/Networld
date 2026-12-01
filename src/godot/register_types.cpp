@@ -4,7 +4,7 @@
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
 
-#include "GodotUDPTransport.h"
+#include "transport/GodotUDPTransport.h"
 #include "Networld.h"
 #include "godot_cpp/classes/engine.hpp"
 

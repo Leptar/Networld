@@ -11,12 +11,12 @@
 #include <functional>
 #include <unordered_map>
 #include "flecs.h"
-#include "NetComponent.h"
-#include "NetRegistry.h"
-#include "INetRole.h"
-#include "NetBatch.h"
-#include "INetTransport.h"
-#include "PacketDispatcher.h"
+#include "ecs/NetComponent.h"
+#include "ecs/NetRegistry.h"
+#include "roles/INetRole.h"
+#include "serialization/NetBatch.h"
+#include "net/INetTransport.h"
+#include "net/PacketDispatcher.h"
 
 namespace networld {
 

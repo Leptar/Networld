@@ -5,7 +5,7 @@
 #ifndef NETWORLD_INETROLE_H
 #define NETWORLD_INETROLE_H
 #include <cstdint>
-#include "NetComponent.h"
+#include "ecs/NetComponent.h"
 
 namespace networld {
 

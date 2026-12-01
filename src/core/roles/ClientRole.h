@@ -7,9 +7,9 @@
 #include <unordered_map>
 #include <deque>
 #include <vector>
-#include "NetMessage.h"
+#include "net/NetMessage.h"
 #include "INetRole.h"
-#include "NetBatch.h"
+#include "serialization/NetBatch.h"
 
 namespace networld {
 

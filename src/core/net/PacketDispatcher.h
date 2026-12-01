@@ -13,9 +13,9 @@
 #include <utility>
 #include <vector>
 
-#include "NetStream.h"
-#include "StreamReader.h"
-#include "StreamWriter.h"
+#include "serialization/NetStream.h"
+#include "serialization/StreamReader.h"
+#include "serialization/StreamWriter.h"
 
 namespace networld {
 

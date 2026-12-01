@@ -4,10 +4,10 @@
 
 #include <utility>
 
-#include "DemoMovementSim.h"
-#include "NetWorld.h"
+#include "demo/DemoMovementSim.h"
+#include "Networld.h"
 #include "flecs.h"
-#include "GodotUDPTransport.h"
+#include "transport/GodotUDPTransport.h"
 #include "godot_cpp/classes/node3d.hpp"
 #include "godot_cpp/classes/project_settings.hpp"
 

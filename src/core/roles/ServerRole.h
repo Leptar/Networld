@@ -9,7 +9,7 @@
 #include <deque>
 #include "flecs.h"
 #include "INetRole.h"
-#include "NetBatch.h"
+#include "serialization/NetBatch.h"
 
 namespace networld {
 
