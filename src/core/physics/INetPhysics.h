@@ -1,0 +1,8 @@
+﻿//
+// Created by leoul on 2026-12-01.
+//
+
+#ifndef NETWORLD_INETPHYSICS_H
+#define NETWORLD_INETPHYSICS_H
+
+#endif //NETWORLD_INETPHYSICS_H
