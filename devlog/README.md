@@ -6,13 +6,12 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 
 ## 📌 Point de Reprise Rapide (À mettre à jour en fin de session)
 
-- **Dernière mise à jour :** `2026-11-24` (Branche `step-1`, Commit `47b0c11` — *UPDATE ClientRole*)
-- **État actuel :** Étape 1 (découplage Core v0.1.0) bien avancée : **1A** (contrats de données), **1B** (`NetWorldCore` + 2 pipelines Flecs) et **1C** (`ServerRole` Listen/Dedicated, file anti-speedhack + ownership) sont terminées ; **1D** (`ClientRole` générique avec `WelcomeMsg`, garde-fou UDP, mapping bidirectionnel et réconciliation générique) est codée avec 3 petits correctifs à appliquer dès la reprise avant d'enchaîner sur **1E** et **1F**.
-- **À faire immédiatement à la reprise :**
-  1. [ ] Appliquer les 3 correctifs de relecture dans [ClientRole.cpp](../src/core/ClientRole.cpp) (`if (!welcome_received_)` + `staged_local_inputs_.clear()` L187-214, `const uint64_t to_despawn_id` sans `&` L100, garde anti-doublon + `rotation.normalized()` dans `handle_spawn_entity` L32-38) et retirer `#include <set>` dans [ClientRole.h](../src/core/ClientRole.h).
-  2. [ ] **Sous-étape 1E :** déplacer [MovementSim.h](../src/core/MovementSim.h) hors de `src/core/` (`src/godot/DemoMovementSim.h`), enregistrer le simulateur `type_id = 1` dans [Networld.cpp](../src/godot/Networld.cpp), exposer la nouvelle API (`host_listen`/`host_dedicated`, `spawn_entity`, `despawn_entity`, `destroy_entities_owned_by`, `set_local_move_input`) et séparer `_physics_process` (`step_simulation` + 4 signaux) et `_process` (`step_visual` + `Node3D`).
-  3. [ ] **Sous-étape 1F :** mettre à jour [test_networld.gd](../demo/test_networld.gd) (3 boutons Dedicated / Listen / Client + spawn sur `peer_connected`) et valider multi-instances + Flecs Explorer.
-  4. [ ] **Préparation Étape 2 :** concevoir `INetPhysics` + `DefaultKinematicPhysics` (`src/core/`) et `GodotPhysicsBridge` (`PhysicsServer3D::body_test_motion` dans `src/godot/`).
+- **Dernière mise à jour :** `2026-11-26` (Branche `step-1` / `project-architecture`, Commit `9a655bf` — *Update test_networld.gd*)
+- **État actuel :** **Étape 1 terminée et validée** (`1A` à `1F`) ! `ClientRole` est corrigé (`e95467c`), `MovementSim.h` a été déplacé vers [DemoMovementSim.h](../src/godot/DemoMovementSim.h) (`src/core/` est 100 % agnostique du gameplay), [Networld.cpp](../src/godot/Networld.cpp) expose la nouvelle API (`host_listen`, `host_dedicated`, `spawn_entity`, `despawn_entity`, `destroy_entities_owned_by`, `set_local_move_input`) avec séparation `_physics_process` / `_process` (`c6a29e2`), et [test_networld.gd](../demo/test_networld.gd) fonctionne dans les 3 modes (`9a655bf`).
+- **À faire immédiatement à la reprise (Étape 2 — Physique Cinématique) :**
+  1. [ ] Concevoir `INetPhysics` + `DefaultKinematicPhysics` dans `src/core/` et injecter `INetPhysics&` dans `SimContext` (cf. [ARCHITECTURE_V0_1.md](./ARCHITECTURE_V0_1.md)).
+  2. [ ] Implémenter `GodotPhysicsBridge` dans `src/godot/` sur `PhysicsServer3D` (`body_test_motion`, `PhysicsDirectSpaceState3D`).
+  3. [ ] Valider prédiction + réconciliation avec un sol, des murs (`StaticBody3D`) et de la gravité dans `demo/`.
 
 ---
 
@@ -30,6 +29,7 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[06_2026-11-19_interpolation_rotation_et_prediction.md](./06_2026-11-19_interpolation_rotation_et_prediction.md)** | **Session #06 (19 Nov 2026)** : Cadence sync 20 Hz, interpolation client (`InterpolationState`), rotation en quaternions (`Quat`/`nlerp`), prédiction & réconciliation (`MovementSim.h`, `ack_input_seq`) et mode Host (Listen-Server). |
 | **[07_2026-11-21_architecture_v0_1_et_core_generique.md](./07_2026-11-21_architecture_v0_1_et_core_generique.md)** | **Session #07 (21 Nov 2026)** : Architecture v0.1.0, contrats 1A (`Peer`/`Ownership`, `WelcomeMsg`, `InputPayload`, `INetRole`) et refonte `NetWorldCore` 1B (2 pipelines Flecs, registre de simulateurs). |
 | **[08_2026-11-24_server_role_et_client_role.md](./08_2026-11-24_server_role_et_client_role.md)** | **Session #08 (24 Nov 2026)** : Refonte `ServerRole` 1C (Dedicated/Listen, file anti-speedhack + ownership) et `ClientRole` 1D (`WelcomeMsg`, garde-fou UDP, mapping bidirectionnel, replay générique). |
+| **[09_2026-11-26_networld_godot_et_fin_etape_1.md](./09_2026-11-26_networld_godot_et_fin_etape_1.md)** | **Session #09 (25-26 Nov 2026)** : Correctifs `ClientRole` 1D, sortie de `DemoMovementSim.h`, refonte `NetWorld` 1E (API + 4 signaux + 2 boucles) et validation complète Étape 1 (`test_networld.gd`). |
 | **[TEMPLATE_DEVLOG.md](./TEMPLATE_DEVLOG.md)** | **Modèle de session** à copier-coller à chaque nouvelle session de code (`01_YYYY-MM-DD_sujet.md`, `02_...`). |
 
 ---
@@ -47,7 +47,8 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[#06](./06_2026-11-19_interpolation_rotation_et_prediction.md)** | `2026-11-19` | `~7h 30m` | Sync 20 Hz, interpolation client, rotation (`Quat`), prédiction/réconciliation (`MovementSim.h`) & Host jouable | 🟢 Terminé (commit `fea16ea`) |
 | **[#07](./07_2026-11-21_architecture_v0_1_et_core_generique.md)** | `2026-11-21` | `~7h 55m` | Plan directeur v0.1.0, contrats 1A & refonte `NetWorldCore` 1B (2 pipelines Flecs, registre de simulateurs) | 🟡 WIP Étape 1 (commit `e1f49f1`) |
 | **[#08](./08_2026-11-24_server_role_et_client_role.md)** | `2026-11-24` | `~3h 05m` | Refonte `ServerRole` (1C) & `ClientRole` (1D) découplés de tout gameplay | 🟡 WIP Étape 1 (commit `47b0c11`, 3 fixes 1D + 1E/1F à suivre) |
-| *#09* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `09_YYYY-MM-DD_titre.md`* | *—* |
+| **[#09](./09_2026-11-26_networld_godot_et_fin_etape_1.md)** | `2026-11-26` | `~2h 30m` | Correctifs `ClientRole` (1D), `DemoMovementSim.h`, refonte `NetWorld` (1E) & validation `test_networld.gd` (1F) | 🟢 Terminé — Étape 1 complète (commit `9a655bf`) |
+| *#10* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `10_YYYY-MM-DD_titre.md`* | *—* |
 
 ---
 
