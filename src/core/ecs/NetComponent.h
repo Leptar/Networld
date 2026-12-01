@@ -18,6 +18,7 @@
 namespace networld {
 
     class NetWorldCore;
+    class INetPhysics;
     // vu que component utiliser vector3 de godot faut les separer de la couche godot
     struct Vec3 {
         float x = 0.0f;
@@ -32,6 +33,15 @@ namespace networld {
         Vec3() = default;
 
         Vec3(float i, float i1, float i2) : x(i), y(i1), z(i2) {}
+
+        float dot(const Vec3& o) const { return x * o.x + y * o.y + z * o.z; }
+        float length_squared() const { return x * x + y * y + z * z; }
+        float length() const { return std::sqrt(length_squared()); }
+        [[nodiscard]] Vec3 normalized() const {
+            float len = length();
+            if (len <= 1e-6f) return {};
+            return {x / len, y / len, z / len};
+        }
 
         static Vec3 lerp(const Vec3& a, const Vec3& b, float t) {
             return a + (b - a) * t;
@@ -145,8 +155,13 @@ namespace networld {
         bool is_local = false;
     };
 
+    struct PhysicsBody {
+        uint64_t handle = 0;
+    };
+
     struct SimContext {
         NetWorldCore& core;
+        INetPhysics& physics;
         float dt = 0.0f;
         uint64_t input_seq = 0;
         bool is_replay = false;
