@@ -12,7 +12,7 @@ namespace networld {
     public:
         uint64_t create_body(const PhysicsShapeDesc &shape, uint32_t collision_layer, uint32_t collision_mask) override;
 
-        void destroyBody(uint64_t body_handle) override;
+        void destroy_body(uint64_t body_handle) override;
 
         bool test_motion(uint64_t body_handle, const Vec3 &from_pos, const Quat &from_rot, const Vec3 &motion,
             MotionResult &out_result, float margin) override;

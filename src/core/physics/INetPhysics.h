@@ -6,23 +6,16 @@
 #define NETWORLD_INETPHYSICS_H
 
 #include <cstdint>
-#include "../ecs/NetComponent.h"
+#include <variant>
+#include "ecs/NetComponent.h"
 
 namespace networld {
 
-    enum class PhysicsShapeType : uint8_t {
-        SPHERE = 0,
-        BOX = 1,
-        CAPSULE = 2
-    };
+    struct BoxShape { Vec3 half_extents{0.5f, 0.5f, 0.5f}; };
+    struct SphereShape { float radius = 0.5f; };
+    struct CapsuleShape { float radius = 0.5f; float height = 2.0f; };
 
-    struct PhysicsShapeDesc {
-        PhysicsShapeType type = PhysicsShapeType::BOX;
-        // TODO : est ce qu'on peut pas les separer d'une maniere ou d'une autre pour ajouter ou retirer certain element du struct ?
-        Vec3 half_extents{0.5f, 0.5f, 0.5f}; // pour box
-        float radius = 0.5f; // pour sphere et capsule
-        float height = 2.0f; // pour capsule
-    };
+    using PhysicsShapeDesc = std::variant<BoxShape, SphereShape, CapsuleShape>;
 
     struct MotionResult {
         bool collided = false;
@@ -59,7 +52,7 @@ namespace networld {
          * destroy the body(body_handle) in the networld physics
          * @param body_handle body's id to destroy
          */
-        virtual void destroyBody(uint64_t body_handle) = 0;
+        virtual void destroy_body(uint64_t body_handle) = 0;
 
         /**
          * test a motion in certain context
