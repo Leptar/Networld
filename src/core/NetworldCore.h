@@ -23,7 +23,7 @@ namespace networld {
     using EntitySimCallback = std::function<void(flecs::entity entity, const InputPayload& input, const SimContext& sim)>;
 
     class NetWorldCore {
-
+        std::unique_ptr<INetPhysics> physics_;
         flecs::world ecs_;
         NetRegistry registry_;
         std::unique_ptr<INetTransport> transport_;
@@ -89,8 +89,11 @@ namespace networld {
         void set_entity_velocity(uint64_t entity_id, const Vec3& vel);
         void set_entity_rotation(uint64_t entity_id, const Quat& rot);
         bool set_system_enabled(const char* name, bool enabled);
+        void set_physics(std::unique_ptr<INetPhysics> physics);
+
 
         // lecture des états
+        [[nodiscard]] INetPhysics& get_physics() const { return *physics_; }
         [[nodiscard]] const std::vector<ViewSyncEntry>& get_view_updates() const { return view_updates_; }
         [[nodiscard]] const std::vector<EntitySpawnEntry>& get_spawned_entities() const { return spawned_entities_; }
         [[nodiscard]] const std::vector<uint64_t>& get_despawned_entities() const { return despawned_entities_; }

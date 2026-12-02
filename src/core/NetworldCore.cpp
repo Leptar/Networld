@@ -8,6 +8,7 @@
 #include <algorithm>
 #include "roles/ClientRole.h"
 #include "flecs.h"
+#include "physics/DefaultKinematicsPhysics.h"
 #include "roles/ServerRole.h"
 
 namespace networld {
@@ -50,6 +51,18 @@ namespace networld {
 
         fixed_sim_phase_ = ecs_.entity("NetFixedSim").add(flecs::Phase);
         sim_pipeline_ = ecs_.pipeline().with(flecs::System).with(fixed_sim_phase_).build();
+
+        physics_ = std::make_unique<DefaultKinematicsPhysics>();
+
+        // Nettoyage automatique du corps physique à la destruction / despawn de l'entité
+        ecs_.observer<PhysicsBody>("CleanupPhysicsBody")
+            .event(flecs::OnRemove)
+            .each([this](PhysicsBody& body) {
+                if (physics_ && body.handle != 0) {
+                    physics_->destroy_body(body.handle);
+                    body.handle = 0;
+                }
+            });
 
         // step pour l'interpolation (disable par defaut)
         ecs_.system<InterpolationState>("InterpolateViews")
@@ -280,6 +293,14 @@ namespace networld {
             sys.disable();
         }
         return true;
+    }
+
+    void NetWorldCore::set_physics(std::unique_ptr<INetPhysics> physics) {
+        if (physics) {
+            physics_ = std::move(physics);
+        } else {
+            physics_ = std::make_unique<DefaultKinematicsPhysics>();
+        }
     }
 
     uint32_t NetWorldCore::get_local_peer_id() const {
