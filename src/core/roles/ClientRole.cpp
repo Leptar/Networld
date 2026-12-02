@@ -120,7 +120,7 @@ namespace networld {
             for (const PendingInput& input : pending_inputs_) {
                 flecs::entity e = core.get_ecs().entity(input.local_entity_id);
                 if (!e.is_alive() || !e.has<LocalPredicted>()) continue;
-                SimContext ctx{core, FIXED_DT, input.seq, true};
+                SimContext ctx{core, core.get_physics(), FIXED_DT, input.seq, true};
                 core.run_entity_simulator(input.local_entity_id, input.payload, ctx);
             }
 
@@ -209,7 +209,7 @@ namespace networld {
                 if (pending_inputs_.size() >= 128) pending_inputs_.pop_front();
                 pending_inputs_.push_back({seq, local_id, payload});
 
-                SimContext ctx{core, fixed_dt, seq, false};
+                SimContext ctx{core, core.get_physics(), fixed_dt, seq, false};
                 core.run_entity_simulator(local_id, payload, ctx);
             }
         }

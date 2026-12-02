@@ -179,7 +179,7 @@ namespace networld {
             if (e.is_alive()) {
                 const auto* own = e.try_get<NetOwnership>();
                 if (own && own->owner_peer_id == peer_id) {
-                    SimContext ctx{core, fixed_dt, item.seq, false};
+                    SimContext ctx{core, core.get_physics(), fixed_dt, item.seq, false};
                     core.run_entity_simulator(item.target_entity_id, item.payload, ctx);
                 }
             }
@@ -193,7 +193,7 @@ namespace networld {
                 if (!e.is_alive()) continue;
                 const auto* own = e.try_get<NetOwnership>();
                 if (own && own->owner_peer_id == PEER_SERVER) {
-                    SimContext ctx{core,fixed_dt, 0, false};
+                    SimContext ctx{core, core.get_physics(), fixed_dt, 0, false};
                     core.run_entity_simulator(entity_id, payload, ctx);
                 }
             }
