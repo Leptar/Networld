@@ -6,12 +6,12 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 
 ## 📌 Point de Reprise Rapide (À mettre à jour en fin de session)
 
-- **Dernière mise à jour :** `2026-11-26` (Branche `step-1` / `project-architecture`, Commit `9a655bf` — *Update test_networld.gd*)
-- **État actuel :** **Étape 1 terminée et validée** (`1A` à `1F`) ! `ClientRole` est corrigé (`e95467c`), `MovementSim.h` a été déplacé vers [DemoMovementSim.h](../src/godot/DemoMovementSim.h) (`src/core/` est 100 % agnostique du gameplay), [Networld.cpp](../src/godot/Networld.cpp) expose la nouvelle API (`host_listen`, `host_dedicated`, `spawn_entity`, `despawn_entity`, `destroy_entities_owned_by`, `set_local_move_input`) avec séparation `_physics_process` / `_process` (`c6a29e2`), et [test_networld.gd](../demo/test_networld.gd) fonctionne dans les 3 modes (`9a655bf`).
-- **À faire immédiatement à la reprise (Étape 2 — Physique Cinématique) :**
-  1. [ ] Concevoir `INetPhysics` + `DefaultKinematicPhysics` dans `src/core/` et injecter `INetPhysics&` dans `SimContext` (cf. [ARCHITECTURE_V0_1.md](./ARCHITECTURE_V0_1.md)).
-  2. [ ] Implémenter `GodotPhysicsBridge` dans `src/godot/` sur `PhysicsServer3D` (`body_test_motion`, `PhysicsDirectSpaceState3D`).
-  3. [ ] Valider prédiction + réconciliation avec un sol, des murs (`StaticBody3D`) et de la gravité dans `demo/`.
+- **Dernière mise à jour :** `2026-12-01` (Branche `integrate-physics-(step-2)`, Commit `5e8ab58` — *ADD GodotPhysicsBridge*)
+- **État actuel :** **Étape 2 en cours (2A + `GodotPhysicsBridge` terminés)** ! `src/core/` et `src/godot/` ont été réorganisés par domaine (`4c8e8e1`) avec un `SConstruct` récursif. [INetPhysics.h](../src/core/physics/INetPhysics.h) (avec `std::variant<BoxShape, SphereShape, CapsuleShape>`), [DefaultKinematicsPhysics](../src/core/physics/DefaultKinematicsPhysics.h), le câblage `NetWorldCore` / `ClientRole` / `ServerRole` (`b01c1cd`, `74a3a32`) et [GodotPhysicsBridge](../src/godot/physics/GodotPhysicsBridge.cpp) (`5e8ab58`) sont prêts.
+- **À faire immédiatement à la reprise (Fin Étape 2 — Intégration & Validation) :**
+  1. [ ] Brancher `GodotPhysicsBridge` dans [Networld.cpp](../src/godot/Networld.cpp) (`set_physics`, `_notification` pour `set_space`, et `bool jump = false` sur `set_local_move_input`).
+  2. [ ] Mettre à jour [DemoMovementSim.h](../src/godot/demo/DemoMovementSim.h) (gravité, *move-and-slide* via `sim.physics.test_motion`, saut).
+  3. [ ] Ajouter sol/murs/plateforme dans [test_networld.gd](../demo/test_networld.gd), envoyer l'input à chaque `_physics_process`, compiler (`scons -j8`) et valider en Dedicated / Listen / Client.
 
 ---
 
@@ -30,6 +30,7 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[07_2026-11-21_architecture_v0_1_et_core_generique.md](./07_2026-11-21_architecture_v0_1_et_core_generique.md)** | **Session #07 (21 Nov 2026)** : Architecture v0.1.0, contrats 1A (`Peer`/`Ownership`, `WelcomeMsg`, `InputPayload`, `INetRole`) et refonte `NetWorldCore` 1B (2 pipelines Flecs, registre de simulateurs). |
 | **[08_2026-11-24_server_role_et_client_role.md](./08_2026-11-24_server_role_et_client_role.md)** | **Session #08 (24 Nov 2026)** : Refonte `ServerRole` 1C (Dedicated/Listen, file anti-speedhack + ownership) et `ClientRole` 1D (`WelcomeMsg`, garde-fou UDP, mapping bidirectionnel, replay générique). |
 | **[09_2026-11-26_networld_godot_et_fin_etape_1.md](./09_2026-11-26_networld_godot_et_fin_etape_1.md)** | **Session #09 (25-26 Nov 2026)** : Correctifs `ClientRole` 1D, sortie de `DemoMovementSim.h`, refonte `NetWorld` 1E (API + 4 signaux + 2 boucles) et validation complète Étape 1 (`test_networld.gd`). |
+| **[10_2026-12-01_reorg_et_physique_inetphysics.md](./10_2026-12-01_reorg_et_physique_inetphysics.md)** | **Session #10 (1 Déc 2026)** : Réorganisation `src/core/` & `src/godot/` + `SConstruct` récursif, `INetPhysics` (`std::variant`), `DefaultKinematicsPhysics`, câblage `Core`/Rôles et `GodotPhysicsBridge`. |
 | **[TEMPLATE_DEVLOG.md](./TEMPLATE_DEVLOG.md)** | **Modèle de session** à copier-coller à chaque nouvelle session de code (`01_YYYY-MM-DD_sujet.md`, `02_...`). |
 
 ---
@@ -48,7 +49,8 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[#07](./07_2026-11-21_architecture_v0_1_et_core_generique.md)** | `2026-11-21` | `~7h 55m` | Plan directeur v0.1.0, contrats 1A & refonte `NetWorldCore` 1B (2 pipelines Flecs, registre de simulateurs) | 🟡 WIP Étape 1 (commit `e1f49f1`) |
 | **[#08](./08_2026-11-24_server_role_et_client_role.md)** | `2026-11-24` | `~3h 05m` | Refonte `ServerRole` (1C) & `ClientRole` (1D) découplés de tout gameplay | 🟡 WIP Étape 1 (commit `47b0c11`, 3 fixes 1D + 1E/1F à suivre) |
 | **[#09](./09_2026-11-26_networld_godot_et_fin_etape_1.md)** | `2026-11-26` | `~2h 30m` | Correctifs `ClientRole` (1D), `DemoMovementSim.h`, refonte `NetWorld` (1E) & validation `test_networld.gd` (1F) | 🟢 Terminé — Étape 1 complète (commit `9a655bf`) |
-| *#10* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `10_YYYY-MM-DD_titre.md`* | *—* |
+| **[#10](./10_2026-12-01_reorg_et_physique_inetphysics.md)** | `2026-12-01` | `~4h 20m` | Réorganisation `src/`, `INetPhysics` (`std::variant`), `DefaultKinematicsPhysics`, câblage `Core`/Rôles & `GodotPhysicsBridge` | 🟡 WIP Étape 2 (commit `5e8ab58`, intégration `NetWorld`/`Demo` à suivre) |
+| *#11* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `11_YYYY-MM-DD_titre.md`* | *—* |
 
 ---
 
