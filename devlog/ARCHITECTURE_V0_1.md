@@ -1,9 +1,9 @@
 # Architecture & Plan Directeur — Networld v0.1.0
 
-> **Date :** `2026-11-21`  
-> **Statut :** 📐 Plan v1 (document vivant, appelé à évoluer au fil de l'implémentation)  
-> **Point de départ :** Post-session #06 ([06_2026-11-19_interpolation_rotation_et_prediction.md](./06_2026-11-19_interpolation_rotation_et_prediction.md), commit `fea16ea`)  
-> **Objectif :** Poser les frontières propres entre la librairie C++ (`Networld`), son plugin Godot (`GodotNetworld`) et le transport QUIC (`QuicNetworkGodot`) avant d'empiler physique, RPC, QUIC et Gameplay Framework.
+> **Date :** `2026-11-21` *(mis à jour le `2026-12-03`)*  
+> **Statut :** 📐 Plan v2 — Étapes 1 & 2 terminées et mergées, prêt pour l'Étape 3A (QUIC)  
+> **Point d'avancement :** Post-session #11 ([11_2026-12-02_integration_physique_et_arene.md](./11_2026-12-02_integration_physique_et_arene.md))  
+> **Objectif :** Poser les frontières propres entre la librairie C++ (`Networld`), son plugin Godot (`GodotNetworld`) et le transport QUIC (`QuicNetworkGodot`) avant d'empiler physique, QUIC, RPC et Gameplay Framework.
 
 ---
 
@@ -79,12 +79,12 @@ flowchart TD
 
 ### 3.1 Topologies, Rôles & Ownership (`INetRole`)
 - **v0.1.0 : Serveur Dédié (DGS) et Listen-Server (Host autoritaire).**
-- Une fois le gameplay retiré de [ServerRole.cpp](../src/core/ServerRole.cpp), DGS et Listen-Server partagent **le même `ServerRole`** :
+- Une fois le gameplay retiré de [ServerRole.cpp](../src/core/roles/ServerRole.cpp), DGS et Listen-Server partagent **le même `ServerRole`** :
   - `NetWorldCore` introduit deux concepts génériques par entité : **Authority** (qui valide l'état) et **Ownership** (`owner_peer_id`, quel pair envoie les inputs).
   - Le serveur ne spawn rien automatiquement : il notifie la couche supérieure (`peer_connected(peer_id)` / `peer_disconnected(peer_id)`), qui décide quoi spawner et à quel `peer_id` attribuer l'ownership.
   - En **Dedicated Server** : aucun pair local (`has_local_peer = false`), tourne en **Godot `--headless`**.
   - En **Listen-Server (Host)** : un `LOCAL_PEER_ID` est enregistré localement sur `ServerRole` (un seul monde Flecs, zéro duplication mémoire, zéro latence réseau pour le Host).
-- **Porte ouverte au P2P Mesh (post-v0.1.0) :** comme la topologie est encapsulée derrière [INetRole.h](../src/core/INetRole.h) et que l'autorité est portée au niveau de l'entité (plutôt que supposée exclusivement serveur), un futur `MeshPeerRole` pourra être ajouté sans refondre la réplication SoA.
+- **Porte ouverte au P2P Mesh (post-v0.1.0) :** comme la topologie est encapsulée derrière [INetRole.h](../src/core/roles/INetRole.h) et que l'autorité est portée au niveau de l'entité (plutôt que supposée exclusivement serveur), un futur `MeshPeerRole` pourra être ajouté sans refondre la réplication SoA.
 
 ### 3.2 Place de Flecs & Contrainte du « Step Unitaire Rejouable »
 - **Où Flecs apporte de la valeur dans `NetWorldCore` :**
@@ -95,7 +95,7 @@ flowchart TD
 - **Ce qui reste hors systèmes `ecs_.progress()` (en C++ direct) :**
   - Couche I/O réseau, framing binaire, `StreamWriter`/`StreamReader`, `PacketDispatcher`.
   - **Simulation prédictible et réconciliation :** lors d'une réconciliation client, il faut rejouer `N` inputs en attente d'affilée dans une seule frame **uniquement sur l'entité locale prédite** (sans faire avancer tout le reste du monde `N` fois). La simulation prédictible doit donc passer par un **step unitaire rejouable** (interface/callback `(entity_id, input_payload, fixed_dt, physics_bridge)`), appelé `1×` par tick fixe normal et `N×` lors d'un replay.
-- **Inputs génériques :** remplacer le `Vec3 direction` figé de `InputMsg` ([NetMessage.h](../src/core/NetMessage.h#L125-L145)) par un payload d'input générique (flux d'octets ou structure définie par l'utilisateur / le Framework), toujours accompagné de son numéro de séquence `seq` pour l'acquittement (`ack_input_seq`).
+- **Inputs génériques :** remplacer le `Vec3 direction` figé de `InputMsg` ([NetMessage.h](../src/core/net/NetMessage.h)) par un payload d'input générique (flux d'octets ou structure définie par l'utilisateur / le Framework), toujours accompagné de son numéro de séquence `seq` pour l'acquittement (`ack_input_seq`).
 
 ### 3.3 Interface Physique (`INetPhysics`), `PhysicsServer3D` & Séparation de la Boucle
 - **Constat technique vérifié sur `godot-cpp`** ([physics_server3d.hpp](../godot-cpp/gen/include/godot_cpp/classes/physics_server3d.hpp#L267-L445)) :
@@ -137,7 +137,7 @@ sequenceDiagram
 - **Correspondance naturelle avec QUIC :**
   - `NetChannel::RELIABLE_EVENTS` → **QUIC Streams** (spawn, despawn, RPC fiables, ordonnancement + chiffrement TLS 1.3 natif).
   - `NetChannel::UNRELIABLE_STATE` → **QUIC Datagrams (RFC 9221)** (snapshots `StateSyncMsg`, `InputMsg`, sans *head-of-line blocking*).
-- **Évolutions légères à prévoir sur [INetTransport.h](../src/core/INetTransport.h) :**
+- **Évolutions légères à prévoir sur [INetTransport.h](../src/core/net/INetTransport.h) :**
   - Exposer `virtual size_t get_max_unreliable_payload(uint32_t peer_id) const` pour respecter la PMTU des QUIC Datagrams (~1150–1200 octets) lors du découpage des gros `StateSyncMsg`.
   - Garder la configuration TLS/certificats/ALPN hors de `INetTransport` (dans `QuicConfig`, piloté côté Godot via `ProjectSettings`).
   - Le futur **NAT Traversal** restera 100 % encapsulé dans `QuicNetworkGodot` sans impacter `NetWorldCore`.
@@ -151,6 +151,10 @@ sequenceDiagram
   - `NetPlayerState` *(1 par pair, répliqué)* : métadonnées publiques d'un joueur (pseudo, équipe, score, ping).
   - `NetPlayerController` *(Autorité + Owner)* : collecte des inputs locaux, possession d'un `NetPawn`, gestion de la caméra locale.
   - `NetPawn` / `NetCharacter` *(Contrôleur cinématique C++ prêt à l'emploi)* : mouvement + gravité + collisions via `INetPhysics` / `GodotPhysicsBridge`, rejouable 100 % en C++ lors de la réconciliation et paramétrable depuis l'Inspecteur Godot.
+
+### 3.6 Observabilité, Logging (`INetLogger`) & Outils de Debug Godot
+- **Dans `src/core/` (zéro dépendance externe) :** interface abstraite `INetLogger` (niveaux `Trace`/`Debug`/`Info`/`Warn`/`Error`, catégories filtrables par bitmask `Core`, `Transport`, `Quic`, `Sim`, `Physics`, `Reconcile`, `Rpc`, avec le `tick` courant attaché). Le filtre `(level, category)` est évalué **avant** tout formatage (`std::format`) pour un coût nul quand désactivé. Fallback intégré `StdoutLogger` pour les builds C++ pur ; libre aux utilisateurs d'y brancher `spdlog`/`quill` côté DGS.
+- **Côté Godot (`src/godot/`) :** `GodotLogger : public INetLogger` (sortie console Godot + *ring buffer* structuré), exposition d'une struct `NetStats` (RTT, paquets/s, octets/s, nb peers, corrections de prédiction) vers `Performance::add_custom_monitor(...)`, et panneau éditeur dédié via `EditorDebuggerPlugin` (multi-instances Serveur + Clients, complémentaire à **Flecs Explorer**).
 
 ---
 
@@ -171,29 +175,41 @@ sequenceDiagram
 
 Chaque étape doit laisser le projet **compilable, testable et fonctionnel** :
 
-### Étape 1 — Purge du Gameplay dans `NetWorldCore`, Ownership, Simulation Générique & 2 Pipelines
-- [ ] Corriger les 2 micro-bugs de la session #06 (`if (pos && rot)` dans [ClientRole.cpp](../src/core/ClientRole.cpp#L52), aligner les 4 arguments du signal `entity_spawned` dans [Networld.cpp](../src/godot/Networld.cpp#L165)).
-- [ ] Retirer `"ServerPlayer"`, l'auto-spawn et [MovementSim.h](../src/core/MovementSim.h) de `src/core/` (déplacer le mouvement de démo côté couche Godot / démo).
-- [ ] Implémenter **Contrat 1** : `PEER_NONE = 0` / `PEER_SERVER = 1` / clients `>= 2`, composant POD `NetOwnership`, `HostMode` (`Dedicated` vs `Listen`), événements `peer_connected` / `peer_disconnected` et helper `destroy_entities_owned_by(peer_id)`.
-- [ ] Implémenter **Contrat 2** : `WelcomeMsg { assigned_peer_id, server_tick }`, `SpawnParams` + `SpawnEntityMsg { entity_id, type_id, owner_peer_id, position, rotation, predicted }` et spawn/despawn piloté par l'extérieur (`spawn_networked_entity` / `despawn_networked_entity`).
-- [ ] Implémenter **Contrat 3** : `InputPayload` inline fixe (`64 octets`, 0 allocation), `InputMsg { seq, target_entity_id, payload }` vérifié par ownership, file d'inputs bornée côté serveur (anti-speedhack) et `register_entity_simulator(type_id, callback)` avec `SimContext { core, dt, input_seq, is_replay }`.
-- [ ] Implémenter **Contrat 4** : supprimer `ApplyGravity`/`ApplyMovement` de démo du Core, séparer `step_simulation(fixed_dt)` (`_physics_process` → `sim_pipeline_` / phase `NetFixedSim`) et `step_visual(delta)` (`_process` → `ecs_.progress(delta)` avec `NetInterpolate` → `NetCollectViews` + `CollectDirectViews .without<InterpolationState>()`), tout en conservant Flecs Explorer (`flecs::Rest`) actif.
+### Étape 1 — Purge du Gameplay dans `NetWorldCore`, Ownership, Simulation Générique & 2 Pipelines ✅
+- [x] Corriger les 2 micro-bugs de la session #06 (`if (pos && rot)` dans [ClientRole.cpp](../src/core/roles/ClientRole.cpp), aligner les 4 arguments du signal `entity_spawned` dans [Networld.cpp](../src/godot/Networld.cpp)).
+- [x] Retirer `"ServerPlayer"`, l'auto-spawn et `MovementSim.h` de `src/core/` (déplacé dans [DemoMovementSim.h](../src/godot/demo/DemoMovementSim.h)).
+- [x] Implémenter **Contrat 1** : `PEER_NONE = 0` / `PEER_SERVER = 1` / clients `>= 2`, composant POD `NetOwnership`, `HostMode` (`Dedicated` vs `Listen`), événements `peer_connected` / `peer_disconnected` et helper `destroy_entities_owned_by(peer_id)`.
+- [x] Implémenter **Contrat 2** : `WelcomeMsg { assigned_peer_id, server_tick }`, `SpawnParams` + `SpawnEntityMsg { entity_id, type_id, owner_peer_id, position, rotation, predicted }` et spawn/despawn piloté par l'extérieur (`spawn_networked_entity` / `despawn_networked_entity`).
+- [x] Implémenter **Contrat 3** : `InputPayload` inline fixe (`64 octets`, 0 allocation), `InputMsg { seq, target_entity_id, payload }` vérifié par ownership, file d'inputs bornée côté serveur (anti-speedhack) et `register_entity_simulator(type_id, callback)` avec `SimContext`.
+- [x] Implémenter **Contrat 4** : supprimer `ApplyGravity`/`ApplyMovement` de démo du Core, séparer `step_simulation(fixed_dt)` (`_physics_process` → `sim_pipeline_` / phase `NetFixedSim`) et `step_visual(delta)` (`_process` → `ecs_.progress(delta)` avec `NetInterpolate` → `NetCollectViews` + `CollectDirectViews .without<InterpolationState>()`), tout en conservant Flecs Explorer (`flecs::Rest`) actif.
 
-### Étape 2 — Interface Physique `INetPhysics` (Cinématique) & `GodotPhysicsBridge`
-- [ ] Concevoir `INetPhysics` + `DefaultKinematicPhysics` dans `src/core/` et injecter `INetPhysics&` dans `SimContext`.
-- [ ] Implémenter `GodotPhysicsBridge` sur `PhysicsServer3D` (`body_test_motion`, `PhysicsDirectSpaceState3D`) dans `src/godot/`.
-- [ ] Valider prédiction + réconciliation avec un vrai sol, des murs (`StaticBody3D`) et de la gravité dans `demo/`.
+### Étape 2 — Interface Physique `INetPhysics` (Cinématique) & `GodotPhysicsBridge` ✅
+- [x] Concevoir [INetPhysics.h](../src/core/physics/INetPhysics.h) + [DefaultKinematicsPhysics.h](../src/core/physics/DefaultKinematicsPhysics.h) dans `src/core/physics/` et injecter `INetPhysics&` dans `SimContext`.
+- [x] Implémenter [GodotPhysicsBridge.h](../src/godot/physics/GodotPhysicsBridge.h) sur `PhysicsServer3D` (`body_test_motion`, `PhysicsDirectSpaceState3D`) dans `src/godot/physics/`.
+- [x] Valider prédiction + réconciliation avec un vrai sol, des murs (`StaticBody3D`), plateforme et gravité/saut dans `demo/` (Listen-Server + Dedicated `--headless`).
 
-### Étape 3 — Intégration QUIC & Briques Godot (Couche 2)
-- [ ] Adapter `INetTransport` (PMTU datagrammes) et intégrer `QuicNetTransport` depuis `QuicNetworkGodot`.
-- [ ] Implémenter `NetRPC` (routage Server / Owner / Multicast, fiable via QUIC Streams ou non fiable via Datagrams).
+### Étape 3A — Intégration QUIC (`QuicNetworkGodot` → `QuicNetTransport`) *(Priorité immédiate)*
+- [ ] Découpler `QuicNetworkGodot` en cœur C++ pur réutilisable (`Socket`, `QuicConnection`, `QuicServerCore`, `QuicClientCore`, 0 `godot-cpp`) tout en gardant `QuicServer`/`QuicClient` en wrappers GDExtension fins.
+- [ ] Corriger les 3 points critiques de `QuicConnection` : framing *length-prefixed* sur QUIC Streams, file d'attente sortante sur congestion/flow-control, cohérence `max_datagram_frame_size` + `get_max_datagram_payload()`.
+- [ ] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span`, `get_max_unreliable_payload`, cycle `CONNECTED`/`DISCONNECTED`).
+- [ ] Implémenter `QuicNetTransport` dans `src/godot/transport/` + option de build `use_quic=yes/no` (`quic_path=...`) dans [SConstruct](../SConstruct).
+- [ ] Valider Dedicated (`--headless`) + Listen-Server + 2 Clients sur QUIC.
+
+### Étape 3B — Observabilité (`INetLogger`), Passe C++20 Moderne & Documentation Doxygen
+- [ ] Implémenter `INetLogger` + `StdoutLogger` dans `src/core/` et `GodotLogger` dans `src/godot/`, puis migrer les logs existants.
+- [ ] Passe de nettoyage C++20 moderne sur `src/core/` (`requires` sur `InputPayload`, `std::string_view`, `constexpr`/`noexcept` sur `Vec3`/`Quat`, `[[nodiscard]]`, uniformisation nommage & gardes d'inclusion).
+- [ ] Documenter les interfaces publiques du Core au format Doxygen (sur le modèle de [INetPhysics.h](../src/core/physics/INetPhysics.h)).
+
+### Étape 3C — `NetRPC` & Briques Godot (Couche 2)
+- [ ] Implémenter `NetRPC` (format wire `PacketId::RPC`, routage `Server` / `Owner` / `Multicast`, contrôle d'ownership, fiable via QUIC Streams ou non fiable via Datagrams).
 - [ ] Créer les briques Godot C++ : `NetSpawner` (`type_id ↔ PackedScene`), `NetEntity`, `NetSynchronizer` (composants C++ + propriétés custom GDScript/C#).
 
-### Étape 4 — Gameplay Framework C++ (Couche 3), Documentation & Démo v0.1.0
+### Étape 4 — Gameplay Framework C++ (Couche 3), Outils Éditeur, Documentation & Split v0.1.0
 - [ ] Implémenter en C++ (`GDVIRTUAL`) : `NetGameMode`, `NetGameState`, `NetPlayerState`, `NetPlayerController`, `NetPawn` / `NetCharacter`.
+- [ ] Ajouter `NetStats`, moniteurs custom Godot (`Performance::add_custom_monitor`) et panneau `EditorDebuggerPlugin` (logs filtrables + métriques multi-instances).
 - [ ] Construire une scène démo v0.1.0 propre, jouable en **Listen-Server** et en **Dedicated Server (`godot --headless`)**.
-- [ ] Rédiger la documentation d'architecture & guide de démarrage du Gameplay Framework.
-- [ ] Préparer le découpage physique en 3 dépôts publics (`Networld`, `GodotNetworld`, `QuicNetworkGodot`).
+- [ ] Générer/rédiger la documentation d'architecture & guide de démarrage du Gameplay Framework (depuis Doxygen + guides).
+- [ ] Finaliser le découpage physique en 3 dépôts publics (`Networld`, `GodotNetworld`, `QuicNetworkGodot` consommé en sous-module / cible `quic_core`).
 
 ---
 
@@ -218,3 +234,30 @@ Les 4 contrats suivants sont figés et prêts pour l'implémentation de l'Étape
    - `step_simulation(fixed_dt)` (dans `_physics_process`) : Ingress C++ + Replay unitaire → exécution des simulateurs + `ecs_.run_pipeline(sim_pipeline_, fixed_dt)` (`NetFixedSim`) → Egress C++.
    - `step_visual(delta)` (dans `_process`) : `ecs_.progress(delta)` sur le pipeline visuel (`NetInterpolate` → `NetCollectViews`) afin de garder **Flecs Explorer (`flecs::Rest`)** actif.
    - Collecte des vues simplifiée en 2 systèmes toujours actifs : `CollectInterpolatedViews` et `CollectDirectViews` (`.without<InterpolationState>()`), supprimant `set_simulation_systems_enabled` / `set_interpolation_systems_enabled` ainsi que `ApplyGravity`/`ApplyMovement` de démo.
+
+---
+
+## 7. Contrats Validés pour l'Étape 3A (QUIC & `QuicNetworkGodot`)
+
+Basés sur l'audit direct de `QuicNetworkGodot` (`Socket`, `QuicConnection`, `QuicServer`, `QuicClient`, `SConstruct`), les 4 contrats suivants cadrent l'intégration QUIC tout en préparant le split final en 3 dépôts :
+
+1. **Contrat de Découplage `QuicNetworkGodot` (Cible `quic_core` C++ pure) :**
+   - `Socket` (`src/network/`) et `QuicConnection` (`src/Quic/`) sont 100 % sans dépendance Godot (remplacement des 4 `UtilityFunctions::print/printerr` de `QuicConnection.cpp` par un callback de log optionnel).
+   - Extraction de la logique réseau pure de `QuicServer` / `QuicClient` (`Socket`, `SSL_CTX`, `cid_to_peer`, `extract_dcid`, `poll(now_ns)`) dans **`QuicServerCore`** et **`QuicClientCore`** (namespace `quicnet`, 0 `godot-cpp`).
+   - Les nœuds GDExtension `QuicServer` / `QuicClient` dans `QuicNetworkGodot` deviennent de fins wrappers (~60 lignes) appelant le Core dans `_process()` et émettant les signaux Godot ; `QuicNetTransport` dans `Networld` consomme directement `QuicServerCore` / `QuicClientCore` (zéro `Node`, zéro marshaling `PackedByteArray`).
+
+2. **Contrat Protocole & Fiabilité dans `QuicConnection` :**
+   - **Framing sur QUIC Streams (`reliable = true`) :** chaque message fiable est encadré en `[uint32_t length (LE)][uint8_t channel_id][payload]` avec un buffer de réassemblage par `stream_id` dans `cb_recv_stream_data` (gère la coalescence et la fragmentation inhérentes aux streams).
+   - **File d'attente sortante sur Stream :** si `ngtcp2_conn_writev_stream` renvoie `nwrite <= 0` ou un écrit partiel (`pdatalen < vec.len`) sous contrôle de congestion, les octets restants sont mis en file `pending_stream_data_` par stream et purgés lors des appels suivants à `write_packets(ts)`.
+   - **PMTU & QUIC Datagrams (`reliable = false`, RFC 9221) :** alignement de `params.max_datagram_frame_size` (ex. `65535` côté réception, taille réelle bornée par la PMTU UDP `~1200` octets) et exposition de `size_t get_max_datagram_payload() const` dans `QuicConnection`.
+
+3. **Contrat d'Évolution de [INetTransport.h](../src/core/net/INetTransport.h) :**
+   - Placement dans `namespace networld` avec constantes `inline constexpr` (`PEER_NONE`, `PEER_BROADCAST`, `PEER_SERVER`).
+   - Passage de `send()` sur `std::span<const uint8_t>` : `virtual bool send(uint32_t target_peer_id, NetChannel channel, std::span<const uint8_t> data) = 0;`.
+   - Ajout de `virtual size_t get_max_unreliable_payload(uint32_t peer_id) const` (valeur par défaut prudente `1150` octets, surchargée par `QuicNetTransport` via `get_max_datagram_payload()`).
+   - **Cycle de vie connexion :** `QuicNetTransport` émet `NetEvent::CONNECTED` sur `HandshakeCompletedCallback` et `NetEvent::DISCONNECTED` sur `CONNECTION_CLOSE` / idle timeout (`is_closed()`).
+
+4. **Contrat Build SCons & Configuration TLS :**
+   - Option SCons dans [SConstruct](../SConstruct) : `use_quic=yes/no` (défaut `no` ou `yes` selon détection) + `quic_path=../QuicNetworkGodot` (compatible ensuite avec un sous-module `thirdparty/QuicNetworkGodot`).
+   - Quand `use_quic=yes` : compilation directe des sources C++ pures (`Socket.cpp`, `QuicConnection.cpp`, `QuicServerCore.cpp`, `QuicClientCore.cpp`) + define `NETWORLD_USE_QUIC` + `NGTCP2_STATICLIB` + linkage statique des libs précompilées (`ngtcp2_crypto_boringssl`, `ngtcp2`, `ssl`, `crypto`, libs OS `ws2_32`/`advapi32`/`crypt32` sous Windows, `pthread` sous Linux).
+   - Configuration TLS (`cert_path`, `key_path`, `alpn`, `verify_peer` pour dev vs prod) encapsulée dans `QuicConfig` côté `QuicNetTransport` / Godot — jamais exposée dans `INetTransport`.
