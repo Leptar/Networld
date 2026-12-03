@@ -10,6 +10,8 @@
 #include "transport/GodotUDPTransport.h"
 #include "godot_cpp/classes/node3d.hpp"
 #include "godot_cpp/classes/project_settings.hpp"
+#include "godot_cpp/classes/viewport.hpp"
+#include "godot_cpp/classes/world3d.hpp"
 
 using namespace godot;
 using namespace networld;
@@ -57,7 +59,7 @@ void NetWorld::_bind_methods() {
     ClassDB::bind_method(
         D_METHOD("bind_entity_view", "id", "visual_node"),
         &NetWorld::bind_entity_view);
-    ClassDB::bind_method(D_METHOD("set_local_move_input",  "entity_id", "dir"), &NetWorld::set_local_move_input);
+    ClassDB::bind_method(D_METHOD("set_local_move_input",  "entity_id", "dir", "jump"), &NetWorld::set_local_move_input, DEFVAL(false));
     ClassDB::bind_method(D_METHOD("get_local_peer_id"), &NetWorld::get_local_peer_id);
     ClassDB::bind_method(D_METHOD("spawn_entity", "type_id", "owner_peer_id", "pos", "rot", "predicted"), &NetWorld::spawn_entity);
     ClassDB::bind_method(D_METHOD("despawn_entity", "entity_id"), &NetWorld::despawn_entity);
@@ -131,11 +133,6 @@ void NetWorld::despawn_entity(uint64_t entity_id) {
 
 void NetWorld::destroy_entities_owned_by(uint32_t peer_id) {
     core_.destroy_entities_owned_by(peer_id);
-}
-
-void NetWorld::set_local_move_input(uint64_t entity_id, const Vector2 &dir) {
-    InputPayload input_payload = InputPayload::from(DemoMoveInput{dir.x, dir.y});
-    core_.set_local_input(entity_id, input_payload);
 }
 
 void NetWorld::_physics_process(double p_delta) {
@@ -225,7 +222,11 @@ NetWorld::NetWorld() {
         ps->connect("settings_changed", callable_mp(this, &NetWorld::_on_settings_changed));
     }
 
-    core_.register_entity_simulator(1, networld::simulate_demo_player);
+    core_.register_entity_simulator(1, simulate_demo_player);
+
+    auto bridge = std::make_unique<GodotPhysicsBridge>();
+    physics_bridge_ = bridge.get();
+    core_.set_physics(std::move(bridge));
 }
 
 NetWorld::~NetWorld() {
@@ -246,4 +247,27 @@ void NetWorld::_process(double delta) {
         }
     }
 
+}
+
+void NetWorld::_notification(int p_what) {
+    if (!physics_bridge_) return;
+
+    if (p_what == NOTIFICATION_ENTER_TREE) {
+        if (Viewport* vp = get_viewport()) {
+            Ref<World3D> world = vp->find_world_3d();
+            if (world.is_valid()) {
+                physics_bridge_->set_space(world->get_space());
+            }
+        }
+    } else if (p_what == NOTIFICATION_EXIT_TREE) {
+        physics_bridge_->set_space(RID());
+    }
+}
+
+void NetWorld::set_local_move_input(uint64_t entity_id, const Vector2 &dir, bool jump) {
+    InputPayload input_payload = InputPayload::from(
+        DemoMoveInput{dir.x, dir.y, static_cast<uint8_t>(jump ? 1 : 0)}
+    );
+
+    core_.set_local_input(entity_id, input_payload);
 }

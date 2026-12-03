@@ -13,6 +13,7 @@
 #include "NetworldCore.h"
 #include "net/INetTransport.h"
 #include "godot_cpp/classes/node3d.hpp"
+#include "physics/GodotPhysicsBridge.h"
 
 namespace godot {
 
@@ -41,7 +42,6 @@ namespace godot {
         uint64_t spawn_entity(uint32_t type_id, uint32_t owner_peer_id, const Vector3& pos, const Quaternion& rot, bool predicted);
         void despawn_entity(uint64_t entity_id);
         void destroy_entities_owned_by(uint32_t peer_id);
-        void set_local_move_input(uint64_t entity_id,const Vector2& dir);
 
         void set_entity_velocity(uint64_t entity_id, const Vector3& velocity);
         void set_entity_position(uint64_t entity_id, const Vector3& pos);
@@ -49,8 +49,12 @@ namespace godot {
 
         void _physics_process(double p_delta) override;
         void _process(double delta) override;
+
+        void _notification(int p_what);
+        void set_local_move_input(uint64_t entity_id, const Vector2& dir, bool jump = false);
     private:
         // singleton et core
+        GodotPhysicsBridge* physics_bridge_ = nullptr;
         static NetWorld *networld_;
         networld::NetWorldCore core_;
 
