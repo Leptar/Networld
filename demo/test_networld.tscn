@@ -2,15 +2,8 @@
 
 [ext_resource type="Script" uid="uid://bfdfs6lqiq3mm" path="res://test_networld.gd" id="1_dxygs"]
 
-[sub_resource type="BoxMesh" id="BoxMesh_7se6e"]
-size = Vector3(5.4821777, 1, 5.010742)
-
 [node name="Node3D" type="Node3D" unique_id=648332610]
 script = ExtResource("1_dxygs")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=893901348]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7375102, -0.006978512, 4.7013845)
-mesh = SubResource("BoxMesh_7se6e")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=986618252]
 transform = Transform3D(0.9999301, -0.011826256, 0, 0.005598859, 0.47339305, 0.8808335, -0.010416963, -0.88077193, 0.47342616, 0, 0, 0)
