@@ -6,12 +6,12 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 
 ## 📌 Point de Reprise Rapide (À mettre à jour en fin de session)
 
-- **Dernière mise à jour :** `2026-12-03` (Branche `project-architecture`, Commit `8938d35` — *Update ARCHITECTURE_V0_1.md*)
-- **État actuel :** **Étape 2 mergée sur `project-architecture`**, plan v2 ([ARCHITECTURE_V0_1.md](./ARCHITECTURE_V0_1.md)) mis à jour avec les **Contrats Validés Étape 3A (QUIC)** et l'architecture `INetLogger`. Session #12 écourtée pendant le découplage de `QuicConnection` dans `QuicNetworkGodot` (WIP).
-- **À faire immédiatement à la reprise (terminer le programme de l'Étape 3A prévu le 03/12) :**
-  1. [ ] Finaliser la compilation et le découplage C++ pur de `QuicNetworkGodot` (`QuicConnection` + `QuicClientCore` / `QuicServerCore` + wrappers Godot).
-  2. [ ] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span`, `get_max_unreliable_payload`) et adapter `GodotUDPTransport`.
-  3. [ ] Implémenter `QuicNetTransport` + option `use_quic=yes/no` dans [SConstruct](../SConstruct), puis valider Dedicated / Listen-Server / Clients sur QUIC.
+- **Dernière mise à jour :** `2026-12-07` (`Networld` : `project-architecture` `acf96ed` · `QuicNetworkGodot` : `reinforce-quic` `8da28bf`)
+- **État actuel :** **Étape 3A — Partie 1 terminée et validée** : `QuicNetworkGodot` est entièrement découplé en C++ pur (`QuicTime`, `QuicConnection` avec framing + file anti-congestion + PMTU, `QuicClientCore`, `QuicServerCore`) avec fins wrappers Godot testés à 2 clients.
+- **À faire immédiatement à la reprise (Étape 3A — Partie 2 côté `Networld`) :**
+  1. [ ] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span<const uint8_t>`, `get_max_unreliable_payload`) et adapter `GodotUdpTransport` + `ClientRole`/`ServerRole`.
+  2. [ ] Implémenter `QuicNetTransport` (`src/godot/transport/`) + `QuicConfig` + enregistrement `"QUIC"` dans `register_types.cpp` / `ProjectSettings`.
+  3. [ ] Ajouter `use_quic=yes/no` + `quic_path=../QuicNetworkGodot` dans [SConstruct](../SConstruct), puis valider Dedicated (`--headless`) / Listen-Server / 2 Clients sur QUIC.
 
 ---
 
@@ -33,6 +33,7 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[10_2026-12-01_reorg_et_physique_inetphysics.md](./10_2026-12-01_reorg_et_physique_inetphysics.md)** | **Session #10 (1 Déc 2026)** : Réorganisation `src/core/` & `src/godot/` + `SConstruct` récursif, `INetPhysics` (`std::variant`), `DefaultKinematicsPhysics`, câblage `Core`/Rôles et `GodotPhysicsBridge`. |
 | **[11_2026-12-02_integration_physique_et_arene.md](./11_2026-12-02_integration_physique_et_arene.md)** | **Session #11 (2 Déc 2026)** : Intégration 2C — `GodotPhysicsBridge` dans `NetWorld`, *move-and-slide* + gravité + saut dans `DemoMovementSim.h` et arène de test dans `test_networld.gd`. |
 | **[12_2026-12-03_audit_quic_et_plan_etape_3.md](./12_2026-12-03_audit_quic_et_plan_etape_3.md)** | **Session #12 (3 Déc 2026)** : Audit `QuicNetworkGodot`, mise à jour `ARCHITECTURE_V0_1.md` (v2 : 3A/3B/3C, `INetLogger`, contrats QUIC) et début découplage `QuicConnection` (WIP). |
+| **[13_2026-12-07_decouplage_quic_core.md](./13_2026-12-07_decouplage_quic_core.md)** | **Session #13 (6–7 Déc 2026)** : Durcissement `QuicConnection` (PMTU, framing *length-prefixed*, `pending_streams`), `QuicTime`/`QuicClientCore`/`QuicServerCore` C++ purs, fins wrappers Godot et validation 2 clients. |
 | **[TEMPLATE_DEVLOG.md](./TEMPLATE_DEVLOG.md)** | **Modèle de session** à copier-coller à chaque nouvelle session de code (`01_YYYY-MM-DD_sujet.md`, `02_...`). |
 
 ---
@@ -54,7 +55,8 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[#10](./10_2026-12-01_reorg_et_physique_inetphysics.md)** | `2026-12-01` | `~4h 20m` | Réorganisation `src/`, `INetPhysics` (`std::variant`), `DefaultKinematicsPhysics`, câblage `Core`/Rôles & `GodotPhysicsBridge` | 🟡 WIP Étape 2 (commit `5e8ab58`, intégration `NetWorld`/`Demo` à suivre) |
 | **[#11](./11_2026-12-02_integration_physique_et_arene.md)** | `2026-12-02` | `~2h 30m` | Intégration 2C : `GodotPhysicsBridge` dans `NetWorld`, *move-and-slide*/gravité/saut (`DemoMovementSim.h`) & arène (`test_networld.gd`) | 🟢 Terminé — Étape 2 complète et validée (commit `269f548`) |
 | **[#12](./12_2026-12-03_audit_quic_et_plan_etape_3.md)** | `2026-12-03` | `5h 15m` | Audit `QuicNetworkGodot`, mise à jour `ARCHITECTURE_V0_1.md` (contrats 3A QUIC + `INetLogger`) & début découplage `QuicConnection` | 🟡 WIP Étape 3A (commit `8938d35`, session écourtée — reprise 3A à suivre) |
-| *#13* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `13_YYYY-MM-DD_titre.md`* | *—* |
+| **[#13](./13_2026-12-07_decouplage_quic_core.md)** | `2026-12-07` | `~5h 20m` | Durcissement `QuicConnection` (PMTU, framing, congestion), `QuicClientCore`/`QuicServerCore` C++ purs & wrappers Godot validés à 2 clients | 🟢 Terminé — Étape 3A Partie 1 validée (`QuicNetworkGodot` `8da28bf`) |
+| *#14* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `14_YYYY-MM-DD_titre.md`* | *—* |
 
 ---
 
