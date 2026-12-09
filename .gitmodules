@@ -2,3 +2,7 @@
 	path = godot-cpp
 	url = https://github.com/godotengine/godot-cpp
 	branch = 4.5
+[submodule "thirdparty/QuicNet"]
+	path = thirdparty/QuicNet
+	url = https://github.com/Leptar/QuicNet.git
+	branch = dev
