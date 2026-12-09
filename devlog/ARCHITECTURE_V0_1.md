@@ -1,22 +1,24 @@
 # Architecture & Plan Directeur — Networld v0.1.0
 
-> **Date :** `2026-11-21` *(mis à jour le `2026-12-03`)*  
-> **Statut :** 📐 Plan v2 — Étapes 1 & 2 terminées et mergées, prêt pour l'Étape 3A (QUIC)  
-> **Point d'avancement :** Post-session #11 ([11_2026-12-02_integration_physique_et_arene.md](./11_2026-12-02_integration_physique_et_arene.md))  
-> **Objectif :** Poser les frontières propres entre la librairie C++ (`Networld`), son plugin Godot (`GodotNetworld`) et le transport QUIC (`QuicNetworkGodot`) avant d'empiler physique, QUIC, RPC et Gameplay Framework.
+> **Date :** `2026-11-21` *(mis à jour le `2026-12-08`)*  
+> **Statut :** 📐 Plan v3 — Étapes 1 & 2 terminées, cœur QUIC extrait dans `QuicNet` (`thirdparty/QuicNet`), prêt pour Étape 3A Partie 2 (`QuicNetTransport`)  
+> **Point d'avancement :** Post-session #14 ([14_2026-12-08_extraction_repo_quicnet.md](./14_2026-12-08_extraction_repo_quicnet.md))  
+> **Objectif :** Poser les frontières propres entre la librairie C++ (`Networld`), son plugin Godot (`GodotNetworld`), le cœur QUIC C++ pur (`QuicNet`) et son wrapper Godot (`QuicNetworkGodot`) avant d'empiler QUIC, RPC et Gameplay Framework.
 
 ---
 
-## 1. Vision & Écosystème Cible (Les 3 Dépôts Publics)
+## 1. Vision & Écosystème Cible (Les 4 Dépôts Publics)
 
-Le projet vise un écosystème open-source découpé en **3 dépôts indépendants** avec des responsabilités strictes :
+Le projet vise un écosystème open-source découpé en **4 dépôts indépendants** avec des responsabilités strictes :
 
 1. **`Networld`** *(actuellement `src/core/`)*  
    Librairie C++20 pure, orientée données (Flecs ECS + SoA), **100 % indépendante de Godot** et **sans logique gameplay**. Réutilisable hors Godot ou portable sur un autre moteur.
 2. **`GodotNetworld`** *(actuellement `src/godot/`)*  
-   Plugin GDExtension pour Godot 4 intégrant `Networld` : briques réseau bas niveau, pont physique `PhysicsServer3D`, et **Gameplay Framework C++** (utilisable depuis GDScript, C# et C++).
-3. **`QuicNetworkGodot`** *(dépôt dédié existant : `ngtcp2` + `BoringSSL` + socket dual-stack IPv4/IPv6)*  
-   Plugin GDExtension QUIC utilisable seul dans Godot, et consommable comme backend de transport dans `GodotNetworld`.
+   Plugin GDExtension pour Godot 4 intégrant `Networld` : briques réseau bas niveau, pont physique `PhysicsServer3D`, adaptateur `QuicNetTransport`, et **Gameplay Framework C++** (utilisable depuis GDScript, C# et C++).
+3. **`QuicNet`** *(dépôt C++ pur autonome : `ngtcp2` + `BoringSSL` + socket dual-stack + `SConscript`)*  
+   Librairie C++ pure (`namespace quicnet`, 0 dépendance Godot) fournissant `Socket`, `QuicTime`, `QuicConnection`, `QuicClientCore` et `QuicServerCore`. Consommée en sous-module Git (`thirdparty/QuicNet`) à la fois par `Networld`/`GodotNetworld` et par `QuicNetworkGodot`.
+4. **`QuicNetworkGodot`** *(dépôt plugin Godot standalone)*  
+   Fin wrapper GDExtension (`QuicClient`, `QuicServer`) autour du sous-module `QuicNet`, utilisable seul dans Godot sans `Networld`.
 
 ```mermaid
 flowchart LR
@@ -24,23 +26,26 @@ flowchart LR
         NW["NetWorldCore + Flecs ECS\nSoA NetBatch / NetRegistry\nINetRole, INetTransport, INetPhysics\n(0 Godot, 0 Gameplay)"]
     end
 
-    subgraph R3["Repo 3 : QuicNetworkGodot"]
-        QC["Core C++ : src/Quic + src/network\n(ngtcp2 + BoringSSL + Dual-Stack)"]
-        QG["Wrapper GDExtension Godot\n(utilisable sans Networld)"]
-        QG --> QC
+    subgraph R3["Repo 3 : QuicNet (Lib C++ pure)"]
+        QC["namespace quicnet\nSocket, QuicTime, QuicConnection\nQuicClientCore, QuicServerCore\n(ngtcp2 + BoringSSL + SConscript)"]
+    end
+
+    subgraph R4["Repo 4 : QuicNetworkGodot (Plugin Godot)"]
+        QG["Fins wrappers GDExtension\nQuicClient / QuicServer\n(utilisable sans Networld)"]
     end
 
     subgraph R2["Repo 2 : GodotNetworld (Plugin Godot)"]
         GNW["Briques Reseau + GodotPhysicsBridge\nGameplay Framework C++ (GDVIRTUAL)\nAdaptateur QuicNetTransport (optionnel)"]
     end
 
+    QG -- "submodule thirdparty/QuicNet" --> QC
     GNW --> NW
-    GNW -. "build optionnel (use_quic)" .-> QC
+    GNW -. "submodule thirdparty/QuicNet (use_quic)" .-> QC
 ```
 
-### Règles de frontière dès aujourd'hui (avant le split des repos)
-- **`src/core/`** ne doit **jamais** inclure de header `godot-cpp` ni de header `QuicNetworkGodot` — uniquement la STL C++20, Flecs et ses propres interfaces abstraites.
-- **`src/Quic` + `src/network`** dans `QuicNetworkGodot` gagnent à rester en **C++ pur sans dépendance Godot**, afin que `GodotNetworld` puisse les lier directement via un adaptateur `QuicNetTransport : public INetTransport` (zéro copie `Variant`/`PackedByteArray` entre deux DLL GDExtension, et activable via option de build `use_quic=yes/no` pour ne pas imposer `BoringSSL` aux utilisateurs qui utilisent un autre transport).
+### Règles de frontière dès aujourd'hui (avant le split `Networld` / `GodotNetworld`)
+- **`src/core/`** ne doit **jamais** inclure de header `godot-cpp` ni de header `QuicNet` — uniquement la STL C++20, Flecs et ses propres interfaces abstraites.
+- **`QuicNet`** reste en **C++ pur sans dépendance Godot** (`include/quicnet/`, `src/`, `SConscript`, `scripts/build_deps.ps1/.sh`), consommé en sous-module Git (`thirdparty/QuicNet`) : zéro `godot-cpp` en double, zéro copie `Variant`/`PackedByteArray` entre deux DLL GDExtension, et activable via `use_quic=yes/no` dans `Networld/SConstruct` pour ne pas imposer `BoringSSL` aux utilisateurs qui préfèrent un autre transport.
 
 ---
 
@@ -133,14 +138,14 @@ sequenceDiagram
 > Appeler `PhysicsServer3D` / `PhysicsDirectSpaceState3D` dans `_physics_process` garantit la sûreté thread-safe avec Godot (y compris si la physique tourne sur un thread dédié), tout en gardant un rendu interpolé fluide à la fréquence de l'écran dans `_process`.
 
 ### 3.4 Transport Réseau & Intégration QUIC (`INetTransport`)
-- **Stratégie fiabilité v0.1.0 :** utiliser **QUIC (`QuicNetworkGodot` : `ngtcp2` + `BoringSSL` + socket dual-stack)** comme transport de production, évitant de réinventer une couche ACK/resend complète sur UDP brut (`GodotUdpTransport` reste utile en transport minimal LAN/debug).
+- **Stratégie fiabilité v0.1.0 :** utiliser **QUIC (`QuicNet` en sous-module `thirdparty/QuicNet` : `ngtcp2` + `BoringSSL` + socket dual-stack)** comme transport de production, évitant de réinventer une couche ACK/resend complète sur UDP brut (`GodotUdpTransport` reste utile en transport minimal LAN/debug).
 - **Correspondance naturelle avec QUIC :**
   - `NetChannel::RELIABLE_EVENTS` → **QUIC Streams** (spawn, despawn, RPC fiables, ordonnancement + chiffrement TLS 1.3 natif).
   - `NetChannel::UNRELIABLE_STATE` → **QUIC Datagrams (RFC 9221)** (snapshots `StateSyncMsg`, `InputMsg`, sans *head-of-line blocking*).
 - **Évolutions légères à prévoir sur [INetTransport.h](../src/core/net/INetTransport.h) :**
   - Exposer `virtual size_t get_max_unreliable_payload(uint32_t peer_id) const` pour respecter la PMTU des QUIC Datagrams (~1150–1200 octets) lors du découpage des gros `StateSyncMsg`.
   - Garder la configuration TLS/certificats/ALPN hors de `INetTransport` (dans `QuicConfig`, piloté côté Godot via `ProjectSettings`).
-  - Le futur **NAT Traversal** restera 100 % encapsulé dans `QuicNetworkGodot` sans impacter `NetWorldCore`.
+  - Le futur **NAT Traversal** restera 100 % encapsulé dans `QuicNet` sans impacter `NetWorldCore`.
 
 ### 3.5 Double Public (C++ / GDScript / C#) & Gameplay Framework C++
 - **Toutes les classes de la Couche 2 et de la Couche 3 sont écrites en C++ (GDExtension)** afin d'être nativement accessibles depuis **GDScript, C# et C++**.
@@ -188,11 +193,12 @@ Chaque étape doit laisser le projet **compilable, testable et fonctionnel** :
 - [x] Implémenter [GodotPhysicsBridge.h](../src/godot/physics/GodotPhysicsBridge.h) sur `PhysicsServer3D` (`body_test_motion`, `PhysicsDirectSpaceState3D`) dans `src/godot/physics/`.
 - [x] Valider prédiction + réconciliation avec un vrai sol, des murs (`StaticBody3D`), plateforme et gravité/saut dans `demo/` (Listen-Server + Dedicated `--headless`).
 
-### Étape 3A — Intégration QUIC (`QuicNetworkGodot` → `QuicNetTransport`) *(Priorité immédiate)*
-- [ ] Découpler `QuicNetworkGodot` en cœur C++ pur réutilisable (`Socket`, `QuicConnection`, `QuicServerCore`, `QuicClientCore`, 0 `godot-cpp`) tout en gardant `QuicServer`/`QuicClient` en wrappers GDExtension fins.
-- [ ] Corriger les 3 points critiques de `QuicConnection` : framing *length-prefixed* sur QUIC Streams, file d'attente sortante sur congestion/flow-control, cohérence `max_datagram_frame_size` + `get_max_datagram_payload()`.
+### Étape 3A — Intégration QUIC (`QuicNet` → `QuicNetTransport`) *(En cours)*
+- [x] Découpler le cœur QUIC en C++ pur réutilisable (`Socket`, `QuicTime`, `QuicConnection`, `QuicServerCore`, `QuicClientCore`, 0 `godot-cpp`) et convertir `QuicServer`/`QuicClient` de `QuicNetworkGodot` en fins wrappers GDExtension.
+- [x] Corriger les 3 points critiques de `QuicConnection` : framing *length-prefixed* sur QUIC Streams, file d'attente sortante `pending_streams` sur congestion/flow-control, cohérence `max_datagram_frame_size` + `get_max_datagram_payload()`.
+- [x] Extraire ce cœur dans le dépôt autonome **`QuicNet`** (`include/quicnet/`, `src/`, `SConscript`, `scripts/build_deps.ps1/.sh` en `/MT`), migrer/valider `QuicNetworkGodot` dessus et ajouter `thirdparty/QuicNet` en sous-module dans `Networld`.
 - [ ] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span`, `get_max_unreliable_payload`, cycle `CONNECTED`/`DISCONNECTED`).
-- [ ] Implémenter `QuicNetTransport` dans `src/godot/transport/` + option de build `use_quic=yes/no` (`quic_path=...`) dans [SConstruct](../SConstruct).
+- [ ] Implémenter `QuicNetTransport` dans `src/godot/transport/` + option de build `use_quic=yes/no` dans [SConstruct](../SConstruct) via `SConscript("thirdparty/QuicNet/SConscript", ...)`.
 - [ ] Valider Dedicated (`--headless`) + Listen-Server + 2 Clients sur QUIC.
 
 ### Étape 3B — Observabilité (`INetLogger`), Passe C++20 Moderne & Documentation Doxygen
@@ -209,7 +215,7 @@ Chaque étape doit laisser le projet **compilable, testable et fonctionnel** :
 - [ ] Ajouter `NetStats`, moniteurs custom Godot (`Performance::add_custom_monitor`) et panneau `EditorDebuggerPlugin` (logs filtrables + métriques multi-instances).
 - [ ] Construire une scène démo v0.1.0 propre, jouable en **Listen-Server** et en **Dedicated Server (`godot --headless`)**.
 - [ ] Générer/rédiger la documentation d'architecture & guide de démarrage du Gameplay Framework (depuis Doxygen + guides).
-- [ ] Finaliser le découpage physique en 3 dépôts publics (`Networld`, `GodotNetworld`, `QuicNetworkGodot` consommé en sous-module / cible `quic_core`).
+- [ ] Finaliser le découpage physique en 4 dépôts publics (`Networld`, `GodotNetworld`, `QuicNet` déjà extrait en sous-module, et `QuicNetworkGodot`).
 
 ---
 
@@ -237,19 +243,18 @@ Les 4 contrats suivants sont figés et prêts pour l'implémentation de l'Étape
 
 ---
 
-## 7. Contrats Validés pour l'Étape 3A (QUIC & `QuicNetworkGodot`)
+## 7. Contrats Validés pour l'Étape 3A (QUIC & `QuicNet`)
 
-Basés sur l'audit direct de `QuicNetworkGodot` (`Socket`, `QuicConnection`, `QuicServer`, `QuicClient`, `SConstruct`), les 4 contrats suivants cadrent l'intégration QUIC tout en préparant le split final en 3 dépôts :
+Basés sur l'audit de `QuicNetworkGodot` et l'extraction du dépôt autonome **`QuicNet`**, les 4 contrats suivants cadrent l'intégration QUIC dans l'écosystème à 4 dépôts :
 
-1. **Contrat de Découplage `QuicNetworkGodot` (Cible `quic_core` C++ pure) :**
-   - `Socket` (`src/network/`) et `QuicConnection` (`src/Quic/`) sont 100 % sans dépendance Godot (remplacement des 4 `UtilityFunctions::print/printerr` de `QuicConnection.cpp` par un callback de log optionnel).
-   - Extraction de la logique réseau pure de `QuicServer` / `QuicClient` (`Socket`, `SSL_CTX`, `cid_to_peer`, `extract_dcid`, `poll(now_ns)`) dans **`QuicServerCore`** et **`QuicClientCore`** (namespace `quicnet`, 0 `godot-cpp`).
-   - Les nœuds GDExtension `QuicServer` / `QuicClient` dans `QuicNetworkGodot` deviennent de fins wrappers (~60 lignes) appelant le Core dans `_process()` et émettant les signaux Godot ; `QuicNetTransport` dans `Networld` consomme directement `QuicServerCore` / `QuicClientCore` (zéro `Node`, zéro marshaling `PackedByteArray`).
+1. **Contrat de Découplage (`QuicNet` en dépôt C++ pur autonome) ✅ :**
+   - `Socket`, `QuicTime`, `QuicConnection`, `QuicServerCore` et `QuicClientCore` (`namespace quicnet`, 0 dépendance Godot) vivent dans le dépôt indépendant **`QuicNet`** (`include/quicnet/`, `src/`).
+   - Les nœuds GDExtension `QuicServer` / `QuicClient` dans `QuicNetworkGodot` consomment `thirdparty/QuicNet` comme fins wrappers (~60 lignes) ; `QuicNetTransport` dans `Networld` consomme directement `QuicServerCore` / `QuicClientCore` depuis son propre sous-module `thirdparty/QuicNet` (zéro `Node`, zéro marshaling `PackedByteArray`).
 
-2. **Contrat Protocole & Fiabilité dans `QuicConnection` :**
+2. **Contrat Protocole & Fiabilité dans `QuicConnection` ✅ :**
    - **Framing sur QUIC Streams (`reliable = true`) :** chaque message fiable est encadré en `[uint32_t length (LE)][uint8_t channel_id][payload]` avec un buffer de réassemblage par `stream_id` dans `cb_recv_stream_data` (gère la coalescence et la fragmentation inhérentes aux streams).
-   - **File d'attente sortante sur Stream :** si `ngtcp2_conn_writev_stream` renvoie `nwrite <= 0` ou un écrit partiel (`pdatalen < vec.len`) sous contrôle de congestion, les octets restants sont mis en file `pending_stream_data_` par stream et purgés lors des appels suivants à `write_packets(ts)`.
-   - **PMTU & QUIC Datagrams (`reliable = false`, RFC 9221) :** alignement de `params.max_datagram_frame_size` (ex. `65535` côté réception, taille réelle bornée par la PMTU UDP `~1200` octets) et exposition de `size_t get_max_datagram_payload() const` dans `QuicConnection`.
+   - **File d'attente sortante sur Stream :** si `ngtcp2_conn_writev_stream` renvoie `nwrite <= 0` ou un écrit partiel (`pdatalen < vec.len`) sous contrôle de congestion, les octets restants sont mis en file `pending_streams` par stream et purgés lors des appels suivants à `write_packets(ts)`.
+   - **PMTU & QUIC Datagrams (`reliable = false`, RFC 9221) :** alignement de `params.max_datagram_frame_size = 65535` côté réception et exposition de `MAX_DATAGRAM_PAYLOAD = 1150` / `size_t get_max_datagram_payload() const` dans `QuicConnection`.
 
 3. **Contrat d'Évolution de [INetTransport.h](../src/core/net/INetTransport.h) :**
    - Placement dans `namespace networld` avec constantes `inline constexpr` (`PEER_NONE`, `PEER_BROADCAST`, `PEER_SERVER`).
@@ -258,6 +263,6 @@ Basés sur l'audit direct de `QuicNetworkGodot` (`Socket`, `QuicConnection`, `Qu
    - **Cycle de vie connexion :** `QuicNetTransport` émet `NetEvent::CONNECTED` sur `HandshakeCompletedCallback` et `NetEvent::DISCONNECTED` sur `CONNECTION_CLOSE` / idle timeout (`is_closed()`).
 
 4. **Contrat Build SCons & Configuration TLS :**
-   - Option SCons dans [SConstruct](../SConstruct) : `use_quic=yes/no` (défaut `no` ou `yes` selon détection) + `quic_path=../QuicNetworkGodot` (compatible ensuite avec un sous-module `thirdparty/QuicNetworkGodot`).
-   - Quand `use_quic=yes` : compilation directe des sources C++ pures (`Socket.cpp`, `QuicConnection.cpp`, `QuicServerCore.cpp`, `QuicClientCore.cpp`) + define `NETWORLD_USE_QUIC` + `NGTCP2_STATICLIB` + linkage statique des libs précompilées (`ngtcp2_crypto_boringssl`, `ngtcp2`, `ssl`, `crypto`, libs OS `ws2_32`/`advapi32`/`crypt32` sous Windows, `pthread` sous Linux).
+   - Sous-module `thirdparty/QuicNet` dans `Networld` exposant son propre `SConscript` partagé + scripts de build CMake `scripts/build_deps.ps1` (runtime MSVC `/MT` pour compatibilité `godot-cpp`) et `scripts/build_deps.sh` (`-fPIC` sous Linux).
+   - Option SCons dans [SConstruct](../SConstruct) : `use_quic=yes/no` (avec `SConscript("thirdparty/QuicNet/SConscript", variant_dir="build/thirdparty/QuicNet", duplicate=0, exports="env")` + define `NETWORLD_USE_QUIC`).
    - Configuration TLS (`cert_path`, `key_path`, `alpn`, `verify_peer` pour dev vs prod) encapsulée dans `QuicConfig` côté `QuicNetTransport` / Godot — jamais exposée dans `INetTransport`.
