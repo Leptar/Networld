@@ -9,42 +9,47 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <span>
 
-static constexpr uint32_t PEER_NONE = 0;
-static constexpr uint32_t PEER_BROADCAST = 0;
-static constexpr uint32_t PEER_SERVER = 1;
+namespace networld {
+    inline constexpr uint32_t PEER_NONE = 0;
+    inline constexpr uint32_t PEER_BROADCAST = 0;
+    inline constexpr uint32_t PEER_SERVER = 1;
 
-enum class NetChannel : uint8_t {
-    UNRELIABLE_STATE = 0,
-    RELIABLE_EVENTS = 1
-};
+    enum class NetChannel : uint8_t {
+        UNRELIABLE_STATE = 0,
+        RELIABLE_EVENTS = 1
+    };
 
-enum class NetEvent : uint8_t {
-    CONNECTED = 0,
-    DISCONNECTED = 1,
-    DATA = 2
-};
+    enum class NetEvent : uint8_t {
+        CONNECTED = 0,
+        DISCONNECTED = 1,
+        DATA = 2
+    };
 
-struct NetPacket {
-    uint32_t sender_peer_id;
-    NetChannel channel;
-    std::vector<uint8_t> payload;
-    NetEvent event = NetEvent::DATA;
-};
+    struct NetPacket {
+        uint32_t sender_peer_id;
+        NetChannel channel;
+        std::vector<uint8_t> payload;
+        NetEvent event = NetEvent::DATA;
+    };
 
-class INetTransport {
-public:
-    virtual ~INetTransport() = default;
+    class INetTransport {
+    public:
+        virtual ~INetTransport() = default;
 
-    virtual bool open_as_host(uint16_t port) = 0;
-    virtual bool open_as_client(const std::string& host_ip, uint16_t port) = 0;
-    virtual void close() = 0;
+        const size_t MAX_UNRELIABLE_PAYLOAD = 1150;
+        [[nodiscard]] size_t get_max_unreliable_payload() const { return MAX_UNRELIABLE_PAYLOAD; }
 
-    virtual void poll() = 0;
+        virtual bool open_as_host(uint16_t port) = 0;
+        virtual bool open_as_client(const std::string& host_ip, uint16_t port) = 0;
+        virtual void close() = 0;
 
-    // Remplace std::span par un pointeur brut + taille
-    virtual bool send(uint32_t target_peer_id, NetChannel channel, const uint8_t* data, size_t size) = 0;
-    virtual bool recv(NetPacket& out_packet) = 0;
-};
+        virtual void poll() = 0;
+
+        virtual bool send(uint32_t target_peer_id, NetChannel channel, std::span<const uint8_t> data) = 0;
+        virtual bool recv(NetPacket& out_packet) = 0;
+    };
+} //namespace networld
 
 #endif //NETWORLD_INETTRANSPORT_H

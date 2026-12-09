@@ -152,7 +152,7 @@ namespace networld {
         });
 
         auto knock = encode_packet(KnockMsg{});
-        core.get_transport()->send(PEER_SERVER, NetChannel::RELIABLE_EVENTS, knock.data(), knock.size());
+        core.get_transport()->send(PEER_SERVER, NetChannel::RELIABLE_EVENTS, knock);
     }
 
     void ClientRole::on_stop(NetWorldCore &core) {
@@ -181,7 +181,7 @@ namespace networld {
         const uint8_t check_tick = !welcome_received_ ? 30 : 60;
         if (core.get_current_tick() % check_tick == 0){
             auto knock_pkt = encode_packet(KnockMsg{});
-            core.get_transport()->send(PEER_SERVER, NetChannel::UNRELIABLE_STATE, knock_pkt.data(), knock_pkt.size());
+            core.get_transport()->send(PEER_SERVER, NetChannel::UNRELIABLE_STATE, knock_pkt);
         }
     }
 
@@ -203,7 +203,7 @@ namespace networld {
 
             const uint64_t seq = ++next_input_seq;
             auto input_pkt = encode_packet(InputMsg{seq, it_net->second, payload});
-            core.get_transport()->send(PEER_SERVER, NetChannel::UNRELIABLE_STATE, input_pkt.data(), input_pkt.size());
+            core.get_transport()->send(PEER_SERVER, NetChannel::UNRELIABLE_STATE, input_pkt);
 
             if (e.has<LocalPredicted>()) {
                 if (pending_inputs_.size() >= 128) pending_inputs_.pop_front();

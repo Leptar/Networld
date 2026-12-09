@@ -49,7 +49,7 @@ void GodotUdpTransport::poll() {
 
     while (udp->get_available_packet_count() > 0) {
         PackedByteArray pkt = udp->get_packet();
-        NetPacket p;
+        networld::NetPacket p;
         String ip = udp->get_packet_ip();
         uint16_t port = udp->get_packet_port();
 
@@ -69,10 +69,10 @@ void GodotUdpTransport::poll() {
                 client_info.last_seen_ms = timestamp;
 
                 //paquet de connection
-                NetPacket conn_pkt;
+                networld::NetPacket conn_pkt;
                 conn_pkt.sender_peer_id = assigned_id;
-                conn_pkt.event = NetEvent::CONNECTED;
-                conn_pkt.channel = NetChannel::RELIABLE_EVENTS;
+                conn_pkt.event = networld::NetEvent::CONNECTED;
+                conn_pkt.channel = networld::NetChannel::RELIABLE_EVENTS;
                 rx_queue.push(conn_pkt);
                 UtilityFunctions::print("[UDP] Nouveau client ", assigned_id, " depuis ", ip, ":", port);
 
@@ -86,10 +86,10 @@ void GodotUdpTransport::poll() {
                 p.sender_peer_id = client_id;
             }
         } else {
-            p.sender_peer_id = PEER_SERVER;
+            p.sender_peer_id = networld::PEER_SERVER;
         }
 
-        p.channel = NetChannel::UNRELIABLE_STATE;
+        p.channel = networld::NetChannel::UNRELIABLE_STATE;
         p.payload.assign(pkt.ptr(), pkt.ptr() + pkt.size());
 
         rx_queue.push(p);
@@ -114,22 +114,22 @@ void GodotUdpTransport::poll() {
             clients_to_id.erase(key);
             clients_by_id.erase(id);
 
-            NetPacket disc_pkt;
+            networld::NetPacket disc_pkt;
             disc_pkt.sender_peer_id = id;
-            disc_pkt.event = NetEvent::DISCONNECTED;
-            disc_pkt.channel = NetChannel::RELIABLE_EVENTS;
+            disc_pkt.event = networld::NetEvent::DISCONNECTED;
+            disc_pkt.channel = networld::NetChannel::RELIABLE_EVENTS;
             rx_queue.push(disc_pkt);
         }
     }
 }
 
-bool GodotUdpTransport::send(uint32_t target_peer_id, NetChannel channel, const uint8_t* data, size_t size) {
-    if (data == nullptr || size == 0) return false;
+bool GodotUdpTransport::send(uint32_t target_peer_id, networld::NetChannel channel, std::span<const uint8_t> data) {
+    if (data.size() == 0) return false;
 
     // Préparer le PackedByteArray Godot une seule fois
     PackedByteArray godot_array;
-    godot_array.resize(size);
-    std::memcpy(godot_array.ptrw(), data, size);
+    godot_array.resize(data.size());
+    std::memcpy(godot_array.ptrw(), data.data(), data.size());
 
     // client : toujours vers l'hôte
     if (!is_host) {
@@ -137,7 +137,7 @@ bool GodotUdpTransport::send(uint32_t target_peer_id, NetChannel channel, const 
         return udp->put_packet(godot_array) == OK;
     }
     // serveur broadcast
-    if (target_peer_id == PEER_BROADCAST) {
+    if (target_peer_id == networld::PEER_BROADCAST) {
         bool all_ok = true;
         for (const auto& pair : clients_by_id) {
             const ClientInfo& client = pair.second;
@@ -160,7 +160,7 @@ bool GodotUdpTransport::send(uint32_t target_peer_id, NetChannel channel, const 
     return false;
 }
 
-bool GodotUdpTransport::recv(NetPacket& out_packet) {
+bool GodotUdpTransport::recv(networld::NetPacket& out_packet) {
     if (rx_queue.empty()) return false;
     out_packet = rx_queue.front();
     rx_queue.pop();

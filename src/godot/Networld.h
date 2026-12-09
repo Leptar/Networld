@@ -30,7 +30,7 @@ namespace godot {
         ~NetWorld();
 
         //register transport
-        using TransportFactory = std::function<std::unique_ptr<INetTransport>()>;
+        using TransportFactory = std::function<std::unique_ptr<networld::INetTransport>()>;
         static void register_transport(const String& name, TransportFactory factory);
 
         bool host_listen(int port);
@@ -46,6 +46,7 @@ namespace godot {
         void set_entity_velocity(uint64_t entity_id, const Vector3& velocity);
         void set_entity_position(uint64_t entity_id, const Vector3& pos);
         void bind_entity_view(uint64_t id, Node3D* visual_node);
+
 
         void _physics_process(double p_delta) override;
         void _process(double delta) override;
@@ -67,7 +68,7 @@ namespace godot {
         static std::vector<TransportEntry> transport_registry_;
         String current_transport_name_ = "Godot UDP";
         void _on_settings_changed();
-        std::unique_ptr<INetTransport> create_transport() const;
+        std::unique_ptr<networld::INetTransport> create_transport() const;
     };
 
 } // namespace godot

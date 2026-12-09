@@ -11,6 +11,7 @@
 #include <queue>
 #include <unordered_map>
 #include <chrono>
+#include <span>
 
 using namespace godot;
 
@@ -23,7 +24,7 @@ struct ClientInfo {
     uint64_t last_seen_ms;
 };
 
-class GodotUdpTransport : public INetTransport {
+class GodotUdpTransport : public networld::INetTransport {
 
     Ref<PacketPeerUDP> udp;
 
@@ -31,7 +32,7 @@ class GodotUdpTransport : public INetTransport {
     std::unordered_map<uint32_t, ClientInfo> clients_by_id;
     std::unordered_map<std::string, uint32_t> clients_to_id;
     bool is_host = false;
-    std::queue<NetPacket> rx_queue;
+    std::queue<networld::NetPacket> rx_queue;
     String target_ip;
     uint16_t target_port;
 
@@ -45,7 +46,7 @@ public:
     void close() override;
 
     void poll() override;
-    bool send(uint32_t target_peer_id, NetChannel channel, const uint8_t* data, size_t size) override;
-    bool recv(NetPacket& out_packet) override;
+    bool send(uint32_t target_peer_id, networld::NetChannel channel, std::span<const uint8_t> data) override;
+    bool recv(networld::NetPacket& out_packet) override;
 };
 #endif //NETWORLD_GODOTUDPTRANSPORT_H

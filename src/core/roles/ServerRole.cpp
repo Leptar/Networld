@@ -101,7 +101,7 @@ namespace networld {
         if (!connected_peers_.insert(peer_id).second) return;
 
         auto welcome_bytes = encode_packet(WelcomeMsg{peer_id, core.get_current_tick()});
-        core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, welcome_bytes.data(), welcome_bytes.size());
+        core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, welcome_bytes);
 
         auto query = core.get_ecs()
             .query_builder<const Position3D, const Rotation3D, const NetType, const NetOwnership>()
@@ -119,7 +119,7 @@ namespace networld {
                 false // un client qui arrive ne possède pas encore d'entité pré-existante, donc pas de prediction pour l'instant
             };
             auto bytes = encode_packet(msg);
-            core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, bytes.data(), bytes.size());
+            core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, bytes);
         });
 
         core.push_connected_peers(PeerEvent{peer_id, false});
@@ -164,7 +164,7 @@ namespace networld {
             sync_msg.ack_input_seq = (it != last_ack_seq_.end()) ? it->second : 0;
 
             std::vector<uint8_t> out = encode_packet(sync_msg);
-            core.get_transport()->send(peer_id, NetChannel::UNRELIABLE_STATE, out.data(), out.size());
+            core.get_transport()->send(peer_id, NetChannel::UNRELIABLE_STATE, out);
         }
     }
 
@@ -214,7 +214,7 @@ namespace networld {
         };
         std::vector<uint8_t> out = encode_packet(msg);
         for (const uint32_t& peer_id: connected_peers_) {
-            core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, out.data(), out.size());
+            core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, out);
         }
     }
 
@@ -227,7 +227,7 @@ namespace networld {
 
         std::vector<uint8_t> out = encode_packet(msg);
         for (const uint32_t& peer_id: connected_peers_) {
-            core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, out.data(), out.size());
+            core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, out);
         }
     }
 
