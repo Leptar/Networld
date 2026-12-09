@@ -6,12 +6,13 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 
 ## 📌 Point de Reprise Rapide (À mettre à jour en fin de session)
 
-- **Dernière mise à jour :** `2026-12-07` (`Networld` : `project-architecture` `acf96ed` · `QuicNetworkGodot` : `reinforce-quic` `8da28bf`)
-- **État actuel :** **Étape 3A — Partie 1 terminée et validée** : `QuicNetworkGodot` est entièrement découplé en C++ pur (`QuicTime`, `QuicConnection` avec framing + file anti-congestion + PMTU, `QuicClientCore`, `QuicServerCore`) avec fins wrappers Godot testés à 2 clients.
+- **Dernière mise à jour :** `2026-12-08` (`QuicNet` : `dev` `926179b`/`ed0570b` · `QuicNetworkGodot` : `reinforce-quic` · `Networld` : `project-architecture`)
+- **État actuel :** **Étape 3A — Extraction `QuicNet` terminée et validée** : le cœur QUIC C++ pur vit désormais dans son propre dépôt autonome `QuicNet` (avec `SConscript`, `scripts/build_deps.ps1/.sh` en `/MT` et submodules `boringssl`/`ngtcp2`). `QuicNetworkGodot` est migré et validé dans Godot ; `thirdparty/QuicNet` est ajouté en submodule dans `Networld`.
 - **À faire immédiatement à la reprise (Étape 3A — Partie 2 côté `Networld`) :**
-  1. [ ] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span<const uint8_t>`, `get_max_unreliable_payload`) et adapter `GodotUdpTransport` + `ClientRole`/`ServerRole`.
-  2. [ ] Implémenter `QuicNetTransport` (`src/godot/transport/`) + `QuicConfig` + enregistrement `"QUIC"` dans `register_types.cpp` / `ProjectSettings`.
-  3. [ ] Ajouter `use_quic=yes/no` + `quic_path=../QuicNetworkGodot` dans [SConstruct](../SConstruct), puis valider Dedicated (`--headless`) / Listen-Server / 2 Clients sur QUIC.
+  1. [ ] Pousser `ed0570b` sur `QuicNet` (`dev`), faire `git submodule update --remote thirdparty/QuicNet` dans `Networld` et exécuter `thirdparty/QuicNet/scripts/build_deps.ps1`.
+  2. [ ] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span<const uint8_t>`, `get_max_unreliable_payload`) et adapter `GodotUdpTransport` + `ClientRole`/`ServerRole`.
+  3. [ ] Implémenter `QuicNetTransport` (`src/godot/transport/`) + `QuicConfig` + enregistrement `"QUIC"` dans `register_types.cpp` / `ProjectSettings`.
+  4. [ ] Ajouter `use_quic=yes/no` dans [SConstruct](../SConstruct) via `SConscript("thirdparty/QuicNet/SConscript", ...)`, puis valider Dedicated (`--headless`) / Listen-Server / 2 Clients sur QUIC.
 
 ---
 
@@ -20,7 +21,7 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | Fichier | Description |
 | :--- | :--- |
 | **[00_ARCHITECTURE_COMPLETE.md](./00_ARCHITECTURE_COMPLETE.md)** | **Bilan complet du projet (2 Nov → 12 Nov 2026)** : Architecture `Core` vs `Godot`, explication détaillée de chaque fichier, schémas Mermaid (Flux, Sérialisation SoA, Boucle `step`), et choix techniques. |
-| **[ARCHITECTURE_V0_1.md](./ARCHITECTURE_V0_1.md)** | **Plan Directeur v0.1.0 (21 Nov 2026)** : Écosystème 3 dépôts (`Networld`, `GodotNetworld`, `QuicNetworkGodot`), architecture 3 couches, QUIC, `INetPhysics`, feuille de route en 4 étapes et 4 contrats validés de l'Étape 1. |
+| **[ARCHITECTURE_V0_1.md](./ARCHITECTURE_V0_1.md)** | **Plan Directeur v0.1.0 (mis à jour le 8 Déc 2026)** : Écosystème 4 dépôts (`Networld`, `GodotNetworld`, `QuicNet`, `QuicNetworkGodot`), architecture 3 couches, QUIC, `INetPhysics`, feuille de route en 4 étapes et contrats validés. |
 | **[01_2026-11-13_transport_multi_clients.md](./01_2026-11-13_transport_multi_clients.md)** | **Session #01 (13 Nov 2026)** : Transport UDP multi-clients par `peer_id`, broadcast, timeouts et événements `NetEvent` sur `network-logic`. |
 | **[02_2026-11-14_stream_et_packet_dispatcher.md](./02_2026-11-14_stream_et_packet_dispatcher.md)** | **Session #02 (14 Nov 2026)** : Migration C++20 (`SConstruct`), concepts (`NetStream.h`), `StreamWriter`/`StreamReader` et `PacketDispatcher`. |
 | **[03_2026-11-16_netmessage_et_sync_entites.md](./03_2026-11-16_netmessage_et_sync_entites.md)** | **Session #03 (16 Nov 2026)** : Messages `NetMessage.h`, câblage `PacketDispatcher`/`NetEvent` dans `NetWorldCore`, mapping d'IDs Flecs et signaux Godot (`entity_spawned`/`entity_despawned`). |
@@ -34,6 +35,7 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[11_2026-12-02_integration_physique_et_arene.md](./11_2026-12-02_integration_physique_et_arene.md)** | **Session #11 (2 Déc 2026)** : Intégration 2C — `GodotPhysicsBridge` dans `NetWorld`, *move-and-slide* + gravité + saut dans `DemoMovementSim.h` et arène de test dans `test_networld.gd`. |
 | **[12_2026-12-03_audit_quic_et_plan_etape_3.md](./12_2026-12-03_audit_quic_et_plan_etape_3.md)** | **Session #12 (3 Déc 2026)** : Audit `QuicNetworkGodot`, mise à jour `ARCHITECTURE_V0_1.md` (v2 : 3A/3B/3C, `INetLogger`, contrats QUIC) et début découplage `QuicConnection` (WIP). |
 | **[13_2026-12-07_decouplage_quic_core.md](./13_2026-12-07_decouplage_quic_core.md)** | **Session #13 (6–7 Déc 2026)** : Durcissement `QuicConnection` (PMTU, framing *length-prefixed*, `pending_streams`), `QuicTime`/`QuicClientCore`/`QuicServerCore` C++ purs, fins wrappers Godot et validation 2 clients. |
+| **[14_2026-12-08_extraction_repo_quicnet.md](./14_2026-12-08_extraction_repo_quicnet.md)** | **Session #14 (8 Déc 2026)** : Extraction du cœur QUIC C++ pur dans le dépôt autonome `QuicNet` (`SConscript`, scripts CMake `/MT`), migration & validation `QuicNetworkGodot`, et ajout du submodule `thirdparty/QuicNet` dans `Networld`. |
 | **[TEMPLATE_DEVLOG.md](./TEMPLATE_DEVLOG.md)** | **Modèle de session** à copier-coller à chaque nouvelle session de code (`01_YYYY-MM-DD_sujet.md`, `02_...`). |
 
 ---
@@ -56,7 +58,8 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[#11](./11_2026-12-02_integration_physique_et_arene.md)** | `2026-12-02` | `~2h 30m` | Intégration 2C : `GodotPhysicsBridge` dans `NetWorld`, *move-and-slide*/gravité/saut (`DemoMovementSim.h`) & arène (`test_networld.gd`) | 🟢 Terminé — Étape 2 complète et validée (commit `269f548`) |
 | **[#12](./12_2026-12-03_audit_quic_et_plan_etape_3.md)** | `2026-12-03` | `5h 15m` | Audit `QuicNetworkGodot`, mise à jour `ARCHITECTURE_V0_1.md` (contrats 3A QUIC + `INetLogger`) & début découplage `QuicConnection` | 🟡 WIP Étape 3A (commit `8938d35`, session écourtée — reprise 3A à suivre) |
 | **[#13](./13_2026-12-07_decouplage_quic_core.md)** | `2026-12-07` | `~5h 20m` | Durcissement `QuicConnection` (PMTU, framing, congestion), `QuicClientCore`/`QuicServerCore` C++ purs & wrappers Godot validés à 2 clients | 🟢 Terminé — Étape 3A Partie 1 validée (`QuicNetworkGodot` `8da28bf`) |
-| *#14* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `14_YYYY-MM-DD_titre.md`* | *—* |
+| **[#14](./14_2026-12-08_extraction_repo_quicnet.md)** | `2026-12-08` | `~2h 00m` | Extraction du dépôt C++ pur `QuicNet` (`SConscript`, `build_deps.ps1` `/MT`), migration `QuicNetworkGodot` validée & ajout submodule dans `Networld` | 🟢 Terminé — `QuicNet` prêt dans les 2 repos (`dev` `926179b`/`ed0570b`) |
+| *#15* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `15_YYYY-MM-DD_titre.md`* | *—* |
 
 ---
 
