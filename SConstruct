@@ -5,7 +5,9 @@ import sys
 env = SConscript("godot-cpp/SConstruct")
 
 VariantDir("build/src", "src", duplicate=0)
-VariantDir("build/thirdparty", "thirdparty", duplicate=0)
+VariantDir("build/thirdparty/flecs", "thirdparty/flecs", duplicate=0)
+
+use_quic = ARGUMENTS.get("use_quic", "yes").lower() in ("yes", "true", "1", "on")
 
 def collect_cpp_sources(root_dir, build_dir):
     files = []
@@ -22,6 +24,16 @@ sources = collect_cpp_sources("src", "build/src")
 
 env.Append(CPPPATH=["thirdparty/flecs"])
 sources.append("build/thirdparty/flecs/flecs.c")
+
+if use_quic:
+    env.Append(CPPDEFINES=["NETWORLD_USE_QUIC"])
+    quic_sources = SConscript(
+        "thirdparty/QuicNet/SConscript",
+        variant_dir="build/thirdparty/QuicNet",
+        duplicate=0,
+        exports="env",
+    )
+    sources += quic_sources
 
 if env["platform"] == "windows":
     env.Append(LIBS=["ws2_32"])

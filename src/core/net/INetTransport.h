@@ -15,6 +15,7 @@ namespace networld {
     inline constexpr uint32_t PEER_NONE = 0;
     inline constexpr uint32_t PEER_BROADCAST = 0;
     inline constexpr uint32_t PEER_SERVER = 1;
+    inline constexpr  size_t MAX_UNRELIABLE_PAYLOAD = 1150;
 
     enum class NetChannel : uint8_t {
         UNRELIABLE_STATE = 0,
@@ -38,8 +39,8 @@ namespace networld {
     public:
         virtual ~INetTransport() = default;
 
-        const size_t MAX_UNRELIABLE_PAYLOAD = 1150;
-        [[nodiscard]] size_t get_max_unreliable_payload() const { return MAX_UNRELIABLE_PAYLOAD; }
+
+        [[nodiscard]] virtual size_t get_max_unreliable_payload([[maybe_unused]] uint32_t peer_id) const { return MAX_UNRELIABLE_PAYLOAD; }
 
         virtual bool open_as_host(uint16_t port) = 0;
         virtual bool open_as_client(const std::string& host_ip, uint16_t port) = 0;
