@@ -215,6 +215,26 @@ NetWorld::NetWorld() {
     prop_info["hint_string"] = hint_string; // par ex: "Godot UDP,Steam,ENet"
     ps->add_property_info(prop_info);
 
+#ifdef NETWORLD_USE_QUIC
+    auto register_file_setting = [ps](const String &path, const String &default_val, const String &filter) {
+        if (!ps->has_setting(path)) {
+            ps->set_setting(path, default_val);
+        }
+        ps->set_initial_value(path, default_val);
+        ps->set_as_basic(path, true);
+
+        Dictionary info;
+        info["name"] = path;
+        info["type"] = Variant::STRING;
+        info["hint"] = PROPERTY_HINT_FILE;
+        info["hint_string"] = filter;
+        ps->add_property_info(info);
+    };
+
+    register_file_setting("network/networld/quic_cert_path", "", "*.pem,*.crt");
+    register_file_setting("network/networld/quic_key_path", "", "*.pem,*.key");
+#endif
+
     current_transport_name_ = ps->get_setting(setting_path);
     core_.set_transport(create_transport());
 
