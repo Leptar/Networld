@@ -29,6 +29,7 @@ class QuicNetTransport : public networld::INetTransport {
     NET_MODE current_net_mode_ = NET_MODE::NONE;
 
     std::unique_ptr<quicnet::QuicClientCore> client_core_;
+    bool client_connected_;
     std::unique_ptr<quicnet::QuicServerCore> server_core_;
 
     std::queue<networld::NetPacket> rx_queue;

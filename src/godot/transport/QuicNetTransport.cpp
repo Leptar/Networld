@@ -38,6 +38,7 @@ void QuicNetTransport::close() {
     }
 
     current_net_mode_ = NET_MODE::NONE;
+    client_connected_ = false;
 }
 
 void QuicNetTransport::poll() {
@@ -57,8 +58,7 @@ bool QuicNetTransport::send(uint32_t target_peer_id, networld::NetChannel channe
     int channel_id = static_cast<int>(channel);
 
     if (current_net_mode_ == NET_MODE::CLIENT) {
-        if (!client_core_) return false;
-
+        if (!client_core_ || !client_connected_) return false;
         client_core_->send_packet(channel_id, data.data(), data.size(), reliable);
         return true;
     }
@@ -159,6 +159,7 @@ bool QuicNetTransport::open_as_client(const std::string& host_ip, uint16_t port)
         packet.event = networld::NetEvent::CONNECTED;
 
         rx_queue.push(packet);
+        client_connected_ = true;
     };
 
     cb.on_disconnected = [this]() {
@@ -169,6 +170,7 @@ bool QuicNetTransport::open_as_client(const std::string& host_ip, uint16_t port)
         packet.event = networld::NetEvent::DISCONNECTED;
 
         rx_queue.push(packet);
+        client_connected_ = false;
     };
 
     cb.on_packet_received = [this](int channel_id, const uint8_t *data, size_t len, bool reliable) {
