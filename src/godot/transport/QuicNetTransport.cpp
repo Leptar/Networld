@@ -8,22 +8,80 @@
 using namespace godot;
 
 QuicNetTransport::~QuicNetTransport() {
+    QuicNetTransport::close();
 }
 
 size_t QuicNetTransport::get_max_unreliable_payload(uint32_t peer_id) const {
+    if (current_net_mode_ == NET_MODE::HOST && server_core_) {
+        return server_core_->get_max_datagram_payload();
+    }
+    if (current_net_mode_ == NET_MODE::CLIENT && client_core_) {
+        return client_core_->get_max_datagram_payload();
+    }
+
     return INetTransport::get_max_unreliable_payload(peer_id);
 }
 
 void QuicNetTransport::close() {
+    if (server_core_) {
+        server_core_->stop();
+        server_core_.reset();
+    }
+
+    if (client_core_) {
+        client_core_->disconnect();
+        client_core_.reset();
+    }
+
+    while (!rx_queue.empty()) {
+        rx_queue.pop();
+    }
+
+    current_net_mode_ = NET_MODE::NONE;
 }
 
 void QuicNetTransport::poll() {
+    if (current_net_mode_ == NET_MODE::HOST && server_core_) {
+        server_core_->poll();
+    }
+    if (current_net_mode_ == NET_MODE::CLIENT && client_core_) {
+        client_core_->poll();
+    }
+
 }
 
 bool QuicNetTransport::send(uint32_t target_peer_id, networld::NetChannel channel, std::span<const uint8_t> data) {
+    if (current_net_mode_ == NET_MODE::NONE || data.empty()) return false;
+
+    bool reliable = channel == networld::NetChannel::RELIABLE_EVENTS;
+    int channel_id = static_cast<int>(channel);
+
+    if (current_net_mode_ == NET_MODE::CLIENT) {
+        if (!client_core_) return false;
+
+        client_core_->send_packet(channel_id, data.data(), data.size(), reliable);
+        return true;
+    }
+
+    if (current_net_mode_ == NET_MODE::HOST) {
+        if (!server_core_) return false;
+
+        if (target_peer_id == networld::PEER_BROADCAST) {
+            server_core_->broadcast_packet(channel_id, data.data(), data.size(), reliable);
+        }
+        else {
+            server_core_->send_packet(static_cast<int>(target_peer_id), channel_id, data.data(), data.size(), reliable);
+        }
+        return true;
+    }
+    return false;
 }
 
 bool QuicNetTransport::recv(networld::NetPacket &out_packet) {
+    if (rx_queue.empty()) return false;
+    out_packet = std::move(rx_queue.front());
+    rx_queue.pop();
+    return true;
 }
 
 bool QuicNetTransport::open_as_host(uint16_t port) {
