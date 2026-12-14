@@ -1,8 +1,8 @@
 # Architecture & Plan Directeur — Networld v0.1.0
 
-> **Date :** `2026-11-21` *(mis à jour le `2026-12-08`)*  
-> **Statut :** 📐 Plan v3 — Étapes 1 & 2 terminées, cœur QUIC extrait dans `QuicNet` (`thirdparty/QuicNet`), prêt pour Étape 3A Partie 2 (`QuicNetTransport`)  
-> **Point d'avancement :** Post-session #14 ([14_2026-12-08_extraction_repo_quicnet.md](./14_2026-12-08_extraction_repo_quicnet.md))  
+> **Date :** `2026-11-21` *(mis à jour le `2026-12-10`)*  
+> **Statut :** 📐 Plan v3 — Étapes 1, 2 & 3A terminées (`QuicNetTransport` fonctionnel sur `thirdparty/QuicNet`), prêt pour Étape 3B (`INetLogger`, passe C++20 & Doxygen)  
+> **Point d'avancement :** Post-session #15 ([15_2026-12-10_integration_quic_net_transport.md](./15_2026-12-10_integration_quic_net_transport.md))  
 > **Objectif :** Poser les frontières propres entre la librairie C++ (`Networld`), son plugin Godot (`GodotNetworld`), le cœur QUIC C++ pur (`QuicNet`) et son wrapper Godot (`QuicNetworkGodot`) avant d'empiler QUIC, RPC et Gameplay Framework.
 
 ---
@@ -193,13 +193,13 @@ Chaque étape doit laisser le projet **compilable, testable et fonctionnel** :
 - [x] Implémenter [GodotPhysicsBridge.h](../src/godot/physics/GodotPhysicsBridge.h) sur `PhysicsServer3D` (`body_test_motion`, `PhysicsDirectSpaceState3D`) dans `src/godot/physics/`.
 - [x] Valider prédiction + réconciliation avec un vrai sol, des murs (`StaticBody3D`), plateforme et gravité/saut dans `demo/` (Listen-Server + Dedicated `--headless`).
 
-### Étape 3A — Intégration QUIC (`QuicNet` → `QuicNetTransport`) *(En cours)*
+### Étape 3A — Intégration QUIC (`QuicNet` → `QuicNetTransport`) ✅
 - [x] Découpler le cœur QUIC en C++ pur réutilisable (`Socket`, `QuicTime`, `QuicConnection`, `QuicServerCore`, `QuicClientCore`, 0 `godot-cpp`) et convertir `QuicServer`/`QuicClient` de `QuicNetworkGodot` en fins wrappers GDExtension.
 - [x] Corriger les 3 points critiques de `QuicConnection` : framing *length-prefixed* sur QUIC Streams, file d'attente sortante `pending_streams` sur congestion/flow-control, cohérence `max_datagram_frame_size` + `get_max_datagram_payload()`.
 - [x] Extraire ce cœur dans le dépôt autonome **`QuicNet`** (`include/quicnet/`, `src/`, `SConscript`, `scripts/build_deps.ps1/.sh` en `/MT`), migrer/valider `QuicNetworkGodot` dessus et ajouter `thirdparty/QuicNet` en sous-module dans `Networld`.
-- [ ] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span`, `get_max_unreliable_payload`, cycle `CONNECTED`/`DISCONNECTED`).
-- [ ] Implémenter `QuicNetTransport` dans `src/godot/transport/` + option de build `use_quic=yes/no` dans [SConstruct](../SConstruct) via `SConscript("thirdparty/QuicNet/SConscript", ...)`.
-- [ ] Valider Dedicated (`--headless`) + Listen-Server + 2 Clients sur QUIC.
+- [x] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span`, `get_max_unreliable_payload`, cycle `CONNECTED`/`DISCONNECTED`).
+- [x] Implémenter [QuicNetTransport](../src/godot/transport/QuicNetTransport.h) dans `src/godot/transport/` + option de build `use_quic=yes/no` dans [SConstruct](../SConstruct) via `SConscript("thirdparty/QuicNet/SConscript", ...)`.
+- [x] Valider Dedicated (`--headless`) + Listen-Server + Clients sur QUIC (avec `ProjectSettings` certificats et fix handshake `client_connected_`).
 
 ### Étape 3B — Observabilité (`INetLogger`), Passe C++20 Moderne & Documentation Doxygen
 - [ ] Implémenter `INetLogger` + `StdoutLogger` dans `src/core/` et `GodotLogger` dans `src/godot/`, puis migrer les logs existants.
@@ -256,13 +256,13 @@ Basés sur l'audit de `QuicNetworkGodot` et l'extraction du dépôt autonome **`
    - **File d'attente sortante sur Stream :** si `ngtcp2_conn_writev_stream` renvoie `nwrite <= 0` ou un écrit partiel (`pdatalen < vec.len`) sous contrôle de congestion, les octets restants sont mis en file `pending_streams` par stream et purgés lors des appels suivants à `write_packets(ts)`.
    - **PMTU & QUIC Datagrams (`reliable = false`, RFC 9221) :** alignement de `params.max_datagram_frame_size = 65535` côté réception et exposition de `MAX_DATAGRAM_PAYLOAD = 1150` / `size_t get_max_datagram_payload() const` dans `QuicConnection`.
 
-3. **Contrat d'Évolution de [INetTransport.h](../src/core/net/INetTransport.h) :**
+3. **Contrat d'Évolution de [INetTransport.h](../src/core/net/INetTransport.h) ✅ :**
    - Placement dans `namespace networld` avec constantes `inline constexpr` (`PEER_NONE`, `PEER_BROADCAST`, `PEER_SERVER`).
    - Passage de `send()` sur `std::span<const uint8_t>` : `virtual bool send(uint32_t target_peer_id, NetChannel channel, std::span<const uint8_t> data) = 0;`.
    - Ajout de `virtual size_t get_max_unreliable_payload(uint32_t peer_id) const` (valeur par défaut prudente `1150` octets, surchargée par `QuicNetTransport` via `get_max_datagram_payload()`).
    - **Cycle de vie connexion :** `QuicNetTransport` émet `NetEvent::CONNECTED` sur `HandshakeCompletedCallback` et `NetEvent::DISCONNECTED` sur `CONNECTION_CLOSE` / idle timeout (`is_closed()`).
 
-4. **Contrat Build SCons & Configuration TLS :**
+4. **Contrat Build SCons & Configuration TLS ✅ :**
    - Sous-module `thirdparty/QuicNet` dans `Networld` exposant son propre `SConscript` partagé + scripts de build CMake `scripts/build_deps.ps1` (runtime MSVC `/MT` pour compatibilité `godot-cpp`) et `scripts/build_deps.sh` (`-fPIC` sous Linux).
    - Option SCons dans [SConstruct](../SConstruct) : `use_quic=yes/no` (avec `SConscript("thirdparty/QuicNet/SConscript", variant_dir="build/thirdparty/QuicNet", duplicate=0, exports="env")` + define `NETWORLD_USE_QUIC`).
    - Configuration TLS (`cert_path`, `key_path`, `alpn`, `verify_peer` pour dev vs prod) encapsulée dans `QuicConfig` côté `QuicNetTransport` / Godot — jamais exposée dans `INetTransport`.
