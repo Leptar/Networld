@@ -14,9 +14,9 @@
 #include "ecs/NetComponent.h"
 #include "ecs/NetRegistry.h"
 #include "roles/INetRole.h"
-#include "serialization/NetBatch.h"
 #include "net/INetTransport.h"
 #include "net/PacketDispatcher.h"
+#include "log/NetLogger.h"
 
 namespace networld {
 
@@ -46,6 +46,7 @@ namespace networld {
         std::vector<PeerEvent> connected_peers_;
         std::vector<uint32_t> disconnected_peers_;
 
+        NetLogger net_logger_;
     public:
         NetWorldCore();
         ~NetWorldCore();
@@ -105,6 +106,8 @@ namespace networld {
         const std::vector<uint32_t>& get_disconnected_peers() const { return disconnected_peers_; }
         const std::vector<PeerEvent>& get_connected_peers() const { return connected_peers_; }
         flecs::entity get_fixed_sim_phase() const { return fixed_sim_phase_; }
+        NetLogger& get_logger() { return net_logger_; }
+        const NetLogger& get_logger() const { return net_logger_; }
 
         void push_spawned_entity(const EntitySpawnEntry& entry) {spawned_entities_.push_back(entry);}
         void push_despawned_entity(uint64_t entity_id) { despawned_entities_.push_back(entity_id); }

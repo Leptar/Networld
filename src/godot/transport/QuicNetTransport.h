@@ -34,9 +34,13 @@ class QuicNetTransport : public networld::INetTransport {
 
     std::queue<networld::NetPacket> rx_queue;
 
+    networld::NetLogger* logger_ = nullptr;
+
 public:
     explicit QuicNetTransport(const QuicConfig& config = QuicConfig()) : config_(config) {};
     ~QuicNetTransport() override;
+
+    void set_logger(networld::NetLogger *logger) override;
 
     size_t get_max_unreliable_payload(uint32_t peer_id) const override;
 

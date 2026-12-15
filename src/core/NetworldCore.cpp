@@ -4,10 +4,10 @@
 
 #include "NetworldCore.h"
 #include "ecs/NetComponent.h"
-#include <cstdio>
 #include <algorithm>
 #include "roles/ClientRole.h"
 #include "flecs.h"
+#include "log/StdoutSink.h"
 #include "physics/DefaultKinematicsPhysics.h"
 #include "roles/ServerRole.h"
 
@@ -22,6 +22,11 @@ namespace networld {
     }
 
     NetWorldCore::NetWorldCore() {
+
+        #if NETWORLD_ENABLE_LOGGING
+            net_logger_.add_sink(std::make_unique<StdoutSink>());
+        #endif
+
         registry_.register_component(ecs_.component<Position3D>().id(), 10);
         registry_.register_component(ecs_.component<Velocity3D>().id(), 11);
         registry_.register_component(ecs_.component<Networked>(), 12);
@@ -97,10 +102,14 @@ namespace networld {
 
     NetWorldCore::~NetWorldCore() {
         stop();
+        net_logger_.flush();
     }
 
     void NetWorldCore::set_transport(std::unique_ptr<INetTransport> transport) {
         transport_ = std::move(transport);
+        if (transport_) {
+            transport_->set_logger(&net_logger_);
+        }
     }
 
     bool NetWorldCore::start_host(uint16_t port, HostMode mode) {

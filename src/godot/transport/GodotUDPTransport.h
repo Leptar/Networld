@@ -38,8 +38,12 @@ class GodotUdpTransport : public networld::INetTransport {
 
     std::string make_endpoint_key(const String& ip, uint16_t port);
 
+    networld::NetLogger* logger_ = nullptr;
+
 public:
     GodotUdpTransport();
+
+    void set_logger(networld::NetLogger *logger) override;
 
     bool open_as_host(uint16_t port) override;
     bool open_as_client(const std::string& host_ip, uint16_t port) override;

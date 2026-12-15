@@ -11,6 +11,7 @@
 #include <string>
 #include <span>
 
+
 namespace networld {
     inline constexpr uint32_t PEER_NONE = 0;
     inline constexpr uint32_t PEER_BROADCAST = 0;
@@ -35,10 +36,13 @@ namespace networld {
         NetEvent event = NetEvent::DATA;
     };
 
+    class NetLogger;
+
     class INetTransport {
     public:
         virtual ~INetTransport() = default;
 
+        virtual void set_logger([[maybe_unused]] NetLogger* logger) {}
 
         [[nodiscard]] virtual size_t get_max_unreliable_payload([[maybe_unused]] uint32_t peer_id) const { return MAX_UNRELIABLE_PAYLOAD; }
 

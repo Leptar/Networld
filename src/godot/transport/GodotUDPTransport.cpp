@@ -3,8 +3,7 @@
 //
 
 #include "GodotUDPTransport.h"
-#include <godot_cpp/variant/utility_functions.hpp>
-
+#include "log/NetLogger.h"
 #include "godot_cpp/classes/time.hpp"
 
 std::string GodotUdpTransport::make_endpoint_key(const String &ip, uint16_t port) {
@@ -15,6 +14,10 @@ GodotUdpTransport::GodotUdpTransport() {
     udp.instantiate();
 }
 
+void GodotUdpTransport::set_logger(networld::NetLogger *logger) {
+    logger_ = logger;
+}
+
 bool GodotUdpTransport::open_as_host(uint16_t port) {
     is_host = true;
     next_peer_id = 2;
@@ -22,7 +25,10 @@ bool GodotUdpTransport::open_as_host(uint16_t port) {
     clients_to_id.clear();
 
     Error err = udp->bind(port);
-    if (err == OK) UtilityFunctions::print("[UDP] Host demarre sur le port ", port);
+    if (err == OK && logger_) {
+        NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport, 0,
+               "[UDP] Host demarre sur le port {}", port);
+    }
     return err == OK;
 }
 
@@ -34,7 +40,10 @@ bool GodotUdpTransport::open_as_client(const std::string& host_ip, uint16_t port
     // Le client se bind sur un port aleatoire et cible le Host
     udp->bind(0);
     udp->set_dest_address(target_ip, target_port);
-    UtilityFunctions::print("[UDP] Client connecte a ", target_ip, ":", port);
+    if (logger_) {
+        NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport, 0,
+               "[UDP] Client connecte a {}:{}", host_ip, port);
+    }
     return true;
 }
 
@@ -74,7 +83,10 @@ void GodotUdpTransport::poll() {
                 conn_pkt.event = networld::NetEvent::CONNECTED;
                 conn_pkt.channel = networld::NetChannel::RELIABLE_EVENTS;
                 rx_queue.push(conn_pkt);
-                UtilityFunctions::print("[UDP] Nouveau client ", assigned_id, " depuis ", ip, ":", port);
+                if (logger_) {
+                    NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport, 0,
+                           "[UDP] Nouveau client {} depuis {}", assigned_id, key);
+                }
 
                 // ajout dans les listes
                 clients_by_id[assigned_id] = client_info;
