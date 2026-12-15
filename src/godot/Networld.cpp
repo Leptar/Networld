@@ -12,6 +12,11 @@
 #include "godot_cpp/classes/project_settings.hpp"
 #include "godot_cpp/classes/viewport.hpp"
 #include "godot_cpp/classes/world3d.hpp"
+#include <godot_cpp/classes/engine.hpp>
+#if NETWORLD_ENABLE_LOGGING
+#include "core/log/FileSink.h"
+#include "godot/log/GodotSink.h"
+#endif
 
 using namespace godot;
 using namespace networld;
@@ -42,6 +47,54 @@ std::unique_ptr<INetTransport> NetWorld::create_transport() const {
     ERR_PRINT("Transport introuvable: " + current_transport_name_ + ". Fallback sur Godot UDP.");
     return std::make_unique<GodotUdpTransport>();
 
+}
+
+void NetWorld::_configure_logging() {
+#if NETWORLD_ENABLE_LOGGING
+    ProjectSettings *ps = ProjectSettings::get_singleton();
+
+    // booléen : activer/désactiver l'écriture fichier
+    const String log_to_file_path = "network/networld/log_to_file";
+    if (!ps->has_setting(log_to_file_path)) {
+        ps->set_setting(log_to_file_path, false);
+    }
+    ps->set_initial_value(log_to_file_path, false);
+    ps->set_as_basic(log_to_file_path, true);
+    Dictionary bool_info;
+    bool_info["name"] = log_to_file_path;
+    bool_info["type"] = Variant::BOOL;
+    ps->add_property_info(bool_info);
+
+    // set dossier : où écrire les .log
+    const String log_dir_path = "network/networld/log_dir";
+    if (!ps->has_setting(log_dir_path)) {
+        ps->set_setting(log_dir_path, "user://logs");
+    }
+    ps->set_initial_value(log_dir_path, "user://logs");
+    ps->set_as_basic(log_dir_path, true);
+    Dictionary dir_info;
+    dir_info["name"] = log_dir_path;
+    dir_info["type"] = Variant::STRING;
+    dir_info["hint"] = PROPERTY_HINT_DIR;
+    ps->add_property_info(dir_info);
+
+    // Brancher les sinks (on remplace StdoutSink par GodotSink + RingBufferSink)
+    core_.get_logger().clear_sinks();
+    core_.get_logger().add_sink(std::make_unique<GodotSink>());
+
+    auto ring = std::make_unique<networld::RingBufferSink>(512);
+    ring_buffer_sink_ = ring.get();
+    core_.get_logger().add_sink(std::move(ring));
+
+    // FileSink uniquement hors éditeur et si activé
+    const bool log_to_file = ps->get_setting(log_to_file_path);
+    if (log_to_file && !Engine::get_singleton()->is_editor_hint()) {
+        const String global_dir = ps->globalize_path(ps->get_setting(log_dir_path));
+        core_.get_logger().add_sink(
+            std::make_unique<networld::FileSink>(global_dir.utf8().get_data(), "networld")
+        );
+    }
+#endif
 }
 
 void NetWorld::bind_entity_view(uint64_t id, Node3D *visual_node) {
@@ -236,6 +289,7 @@ NetWorld::NetWorld() {
 #endif
 
     current_transport_name_ = ps->get_setting(setting_path);
+    _configure_logging();
     core_.set_transport(create_transport());
 
     if (!ps->is_connected("settings_changed", callable_mp(this, &NetWorld::_on_settings_changed))) {
@@ -253,6 +307,7 @@ NetWorld::~NetWorld() {
     if (networld_ == this) {
         networld_ = nullptr;
     }
+    core_.get_logger().flush();
 }
 
 void NetWorld::_process(double delta) {

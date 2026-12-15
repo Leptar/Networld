@@ -13,6 +13,7 @@
 #include "NetworldCore.h"
 #include "net/INetTransport.h"
 #include "godot_cpp/classes/node3d.hpp"
+#include "log/RingBufferSink.h"
 #include "physics/GodotPhysicsBridge.h"
 
 namespace godot {
@@ -53,6 +54,9 @@ namespace godot {
 
         void _notification(int p_what);
         void set_local_move_input(uint64_t entity_id, const Vector2& dir, bool jump = false);
+
+
+
     private:
         // singleton et core
         GodotPhysicsBridge* physics_bridge_ = nullptr;
@@ -69,6 +73,11 @@ namespace godot {
         String current_transport_name_ = "Godot UDP";
         void _on_settings_changed();
         std::unique_ptr<networld::INetTransport> create_transport() const;
+
+        void _configure_logging();
+#if NETWORLD_ENABLE_LOGGING
+        networld::RingBufferSink* ring_buffer_sink_ = nullptr;
+#endif
     };
 
 } // namespace godot
