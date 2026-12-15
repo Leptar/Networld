@@ -9,6 +9,14 @@ VariantDir("build/thirdparty/flecs", "thirdparty/flecs", duplicate=0)
 
 use_quic = ARGUMENTS.get("use_quic", "yes").lower() in ("yes", "true", "1", "on")
 
+logging_arg = ARGUMENTS.get("logging", "auto").lower()
+if logging_arg == "auto":
+    enable_logging = (env["target"] == "template_debug")
+else:
+    enable_logging = logging_arg in ("yes", "true", "1", "on")
+
+env.Append(CPPDEFINES=[("NETWORLD_ENABLE_LOGGING", 1 if enable_logging else 0)])
+
 def collect_cpp_sources(root_dir, build_dir):
     files = []
     for root, _, filenames in os.walk(root_dir):
