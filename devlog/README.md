@@ -6,13 +6,13 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 
 ## 📌 Point de Reprise Rapide (À mettre à jour en fin de session)
 
-- **Dernière mise à jour :** `2026-12-08` (`QuicNet` : `dev` `926179b`/`ed0570b` · `QuicNetworkGodot` : `reinforce-quic` · `Networld` : `project-architecture`)
-- **État actuel :** **Étape 3A — Extraction `QuicNet` terminée et validée** : le cœur QUIC C++ pur vit désormais dans son propre dépôt autonome `QuicNet` (avec `SConscript`, `scripts/build_deps.ps1/.sh` en `/MT` et submodules `boringssl`/`ngtcp2`). `QuicNetworkGodot` est migré et validé dans Godot ; `thirdparty/QuicNet` est ajouté en submodule dans `Networld`.
-- **À faire immédiatement à la reprise (Étape 3A — Partie 2 côté `Networld`) :**
-  1. [ ] Pousser `ed0570b` sur `QuicNet` (`dev`), faire `git submodule update --remote thirdparty/QuicNet` dans `Networld` et exécuter `thirdparty/QuicNet/scripts/build_deps.ps1`.
-  2. [ ] Moderniser [INetTransport.h](../src/core/net/INetTransport.h) (`namespace networld`, `std::span<const uint8_t>`, `get_max_unreliable_payload`) et adapter `GodotUdpTransport` + `ClientRole`/`ServerRole`.
-  3. [ ] Implémenter `QuicNetTransport` (`src/godot/transport/`) + `QuicConfig` + enregistrement `"QUIC"` dans `register_types.cpp` / `ProjectSettings`.
-  4. [ ] Ajouter `use_quic=yes/no` dans [SConstruct](../SConstruct) via `SConscript("thirdparty/QuicNet/SConscript", ...)`, puis valider Dedicated (`--headless`) / Listen-Server / 2 Clients sur QUIC.
+- **Dernière mise à jour :** `2026-12-15` (`Networld` : `implement-logger` `f5c27da` local · `QuicNet` : `dev` `0fc13ba`)
+- **État actuel :** **Étape 3A (QUIC) terminée** ; **Étape 3B — Bloc 1 (`NetLogger` + Sinks) en cours (WIP)** sur la branche locale `implement-logger` (non poussée) : `NetLogger`, `ILogSink`, `StdoutSink`, `FileSink`, `RingBufferSink`, `GodotSink`, option SCons `logging=auto|yes|no` (`NETWORLD_ENABLE_LOGGING`) et câblage `NetWorldCore`/`INetTransport`/`NetWorld`/Transports sont codés.
+- **À faire immédiatement à la reprise (fin Bloc 1 Étape 3B — 4D & 4E) :**
+  1. [ ] Migrer les 3 derniers logs (`printf` dans [NetworldCore.cpp](../src/core/NetworldCore.cpp) et `ERR_PRINT` dans [Networld.cpp](../src/godot/Networld.cpp)).
+  2. [ ] Compiler en `scons target=template_debug`, corriger les erreurs de compilation restantes, et tester dans Godot (console + `FileSink` dans `user://logs/`).
+  3. [ ] Compiler en `scons target=template_release` (shipping, `NETWORLD_ENABLE_LOGGING=0`) et vérifier zéro erreur / warning (`unused variable`), puis push.
+  4. [ ] Enchaîner sur la suite de l'**Étape 3B** : passe C++20 moderne sur `src/core/` + documentation Doxygen.
 
 ---
 
@@ -36,6 +36,8 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[12_2026-12-03_audit_quic_et_plan_etape_3.md](./12_2026-12-03_audit_quic_et_plan_etape_3.md)** | **Session #12 (3 Déc 2026)** : Audit `QuicNetworkGodot`, mise à jour `ARCHITECTURE_V0_1.md` (v2 : 3A/3B/3C, `INetLogger`, contrats QUIC) et début découplage `QuicConnection` (WIP). |
 | **[13_2026-12-07_decouplage_quic_core.md](./13_2026-12-07_decouplage_quic_core.md)** | **Session #13 (6–7 Déc 2026)** : Durcissement `QuicConnection` (PMTU, framing *length-prefixed*, `pending_streams`), `QuicTime`/`QuicClientCore`/`QuicServerCore` C++ purs, fins wrappers Godot et validation 2 clients. |
 | **[14_2026-12-08_extraction_repo_quicnet.md](./14_2026-12-08_extraction_repo_quicnet.md)** | **Session #14 (8 Déc 2026)** : Extraction du cœur QUIC C++ pur dans le dépôt autonome `QuicNet` (`SConscript`, scripts CMake `/MT`), migration & validation `QuicNetworkGodot`, et ajout du submodule `thirdparty/QuicNet` dans `Networld`. |
+| **[15_2026-12-10_integration_quic_net_transport.md](./15_2026-12-10_integration_quic_net_transport.md)** | **Session #15 (9–10 Déc 2026)** : Fin de l'Étape 3A — modernisation `INetTransport` (`std::span`), option SCons `use_quic`, `QuicNetTransport`, enregistrement `"QUIC"` + certificats `ProjectSettings` et validation en jeu. |
+| **[16_2026-12-15_systeme_logging_netlogger.md](./16_2026-12-15_systeme_logging_netlogger.md)** | **Session #16 (15 Déc 2026)** : Début Étape 3B — `NetLogger` + `ILogSink` (`StdoutSink`, `FileSink`, `RingBufferSink`, `GodotSink`), switch shipping `NETWORLD_ENABLE_LOGGING` et câblage `Core`/`NetWorld`/Transports (WIP). |
 | **[TEMPLATE_DEVLOG.md](./TEMPLATE_DEVLOG.md)** | **Modèle de session** à copier-coller à chaque nouvelle session de code (`01_YYYY-MM-DD_sujet.md`, `02_...`). |
 
 ---
@@ -59,7 +61,9 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[#12](./12_2026-12-03_audit_quic_et_plan_etape_3.md)** | `2026-12-03` | `5h 15m` | Audit `QuicNetworkGodot`, mise à jour `ARCHITECTURE_V0_1.md` (contrats 3A QUIC + `INetLogger`) & début découplage `QuicConnection` | 🟡 WIP Étape 3A (commit `8938d35`, session écourtée — reprise 3A à suivre) |
 | **[#13](./13_2026-12-07_decouplage_quic_core.md)** | `2026-12-07` | `~5h 20m` | Durcissement `QuicConnection` (PMTU, framing, congestion), `QuicClientCore`/`QuicServerCore` C++ purs & wrappers Godot validés à 2 clients | 🟢 Terminé — Étape 3A Partie 1 validée (`QuicNetworkGodot` `8da28bf`) |
 | **[#14](./14_2026-12-08_extraction_repo_quicnet.md)** | `2026-12-08` | `~2h 00m` | Extraction du dépôt C++ pur `QuicNet` (`SConscript`, `build_deps.ps1` `/MT`), migration `QuicNetworkGodot` validée & ajout submodule dans `Networld` | 🟢 Terminé — `QuicNet` prêt dans les 2 repos (`dev` `926179b`/`ed0570b`) |
-| *#15* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `15_YYYY-MM-DD_titre.md`* | *—* |
+| **[#15](./15_2026-12-10_integration_quic_net_transport.md)** | `2026-12-09` → `2026-12-10` | `~2 sessions` | Modernisation `INetTransport` (`std::span`), build `use_quic`, `QuicNetTransport` & certificats `ProjectSettings` validés en jeu | 🟢 Terminé — Étape 3A complète (`dev` `26e9fa6`) |
+| **[#16](./16_2026-12-15_systeme_logging_netlogger.md)** | `2026-12-15` | `~6h 30m` | Système de logging `NetLogger` + `ILogSink` (`Stdout`, `File`, `RingBuffer`, `Godot`), switch shipping `NETWORLD_ENABLE_LOGGING` & intégration | 🟡 WIP Étape 3B (`implement-logger` `f5c27da` local — 4D/4E à finaliser) |
+| *#17* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `17_YYYY-MM-DD_titre.md`* | *—* |
 
 ---
 
