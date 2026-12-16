@@ -37,14 +37,14 @@ void NetWorld::_on_settings_changed() {
     }
 }
 
-std::unique_ptr<INetTransport> NetWorld::create_transport() const {
+std::unique_ptr<INetTransport> NetWorld::create_transport() {
     for (const auto& entry : transport_registry_) {
         if (entry.name == current_transport_name_) {
             return entry.factory();
         }
     }
     // sécurité au cas ou le nom n'est pas trouvé
-    ERR_PRINT("Transport introuvable: " + current_transport_name_ + ". Fallback sur Godot UDP.");
+    NW_LOG_ERROR(core_, LogCategory::Transport, "[NetWorld::create_transport] Transport not found : Fallback on Godot UDP.");
     return std::make_unique<GodotUdpTransport>();
 
 }
@@ -98,7 +98,10 @@ void NetWorld::_configure_logging() {
 }
 
 void NetWorld::bind_entity_view(uint64_t id, Node3D *visual_node) {
-    ERR_FAIL_NULL_MSG(visual_node, "NetWorld::bind_entity_view : visual_node is null");
+    if (!visual_node) {
+        NW_LOG_ERROR(core_, LogCategory::Core, "[NetWorld::bind_entity_view] visual_node is null");
+        return; 
+    }
     uint64_t handle_id = visual_node->get_instance_id();
     core_.bind_entity_view(id, handle_id);
 }

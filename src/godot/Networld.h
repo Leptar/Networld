@@ -72,7 +72,7 @@ namespace godot {
         static std::vector<TransportEntry> transport_registry_;
         String current_transport_name_ = "Godot UDP";
         void _on_settings_changed();
-        std::unique_ptr<networld::INetTransport> create_transport() const;
+        std::unique_ptr<networld::INetTransport> create_transport();
 
         void _configure_logging();
 #if NETWORLD_ENABLE_LOGGING

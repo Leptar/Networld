@@ -90,7 +90,7 @@ bool QuicNetTransport::open_as_host(uint16_t port) {
     close();
     if (config_.cert_path.empty() || config_.key_path.empty()) {
         if (logger_) {
-            NW_LOG(*logger_, networld::LogLevel::Error, networld::LogCategory::Quic, 0,
+            NW_LOG(*logger_, networld::LogLevel::Error, networld::LogCategory::Quic,
                    "open_as_host: cert_path or key_path is empty");
         }
         return false;
@@ -134,7 +134,7 @@ bool QuicNetTransport::open_as_host(uint16_t port) {
     cb.on_log = [this](bool is_error, const std::string& msg) {
         if (!logger_) return;
         const auto level = is_error ? networld::LogLevel::Error : networld::LogLevel::Info;
-        NW_LOG_RAW(*logger_, level, networld::LogCategory::Quic, 0, msg);
+        NW_LOG_RAW(*logger_, level, networld::LogCategory::Quic, msg);
     };
 #endif
 
@@ -192,7 +192,7 @@ bool QuicNetTransport::open_as_client(const std::string& host_ip, uint16_t port)
     cb.on_log = [this](bool is_error, const std::string& msg) {
         if (!logger_) return;
         const auto level = is_error ? networld::LogLevel::Error : networld::LogLevel::Info;
-        NW_LOG_RAW(*logger_, level, networld::LogCategory::Quic, 0, msg);
+        NW_LOG_RAW(*logger_, level, networld::LogCategory::Quic, msg);
     };
 #endif
 

@@ -25,6 +25,8 @@ window/stretch/aspect="expand"
 networld/default_transport="QUIC"
 networld/quic_cert_path="res://certs/server.crt"
 networld/quic_key_path="res://certs/server.key"
+networld/log_to_file=true
+networld/log_dir="res://log"
 
 [physics]
 

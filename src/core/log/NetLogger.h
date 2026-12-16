@@ -18,21 +18,20 @@
     #define NETWORLD_ENABLE_LOGGING 1
 #endif
 #if NETWORLD_ENABLE_LOGGING
-    #define NW_LOG(logger, level, cat, tick, fmt, ...) \
-        (logger).log((level), (cat), (tick), (fmt) __VA_OPT__(,) __VA_ARGS__)
-    #define NW_LOG_RAW(logger, level, cat, tick, msg) \
-        (logger).log_raw((level), (cat), (tick), (msg))
+    #define NW_LOG(logger, level, cat, ...) \
+        (logger).log((level), (cat), __VA_ARGS__)
+    #define NW_LOG_RAW(logger, level, cat, msg) \
+        (logger).log_raw((level), (cat), (msg))
 #else
-    #define NW_LOG(logger, level, cat, tick, fmt, ...) ((void)0)
-    #define NW_LOG_RAW(logger, level, cat, tick, msg)  ((void)0)
+    #define NW_LOG(logger, level, cat, ...) ((void)0)
+    #define NW_LOG_RAW(logger, level, cat, msg) ((void)0)
 #endif
 
-#define NW_LOG_INFO(core, cat, fmt, ...) NW_LOG((core).get_logger(), networld::LogLevel::Info, (cat), (core).get_current_tick(), (fmt) __VA_OPT__(,) __VA_ARGS__)
-#define NW_LOG_TRACE(core, cat, fmt, ...) NW_LOG((core).get_logger(), networld::LogLevel::Trace, (cat), (core).get_current_tick(), (fmt) __VA_OPT__(,) __VA_ARGS__)
-#define NW_LOG_DEBUG(core, cat, fmt, ...) NW_LOG((core).get_logger(), networld::LogLevel::Debug, (cat), (core).get_current_tick(), (fmt) __VA_OPT__(,) __VA_ARGS__)
-#define NW_LOG_WARN(core, cat, fmt, ...) NW_LOG((core).get_logger(), networld::LogLevel::Warning, (cat), (core).get_current_tick(), (fmt) __VA_OPT__(,) __VA_ARGS__)
-#define NW_LOG_ERROR(core, cat, fmt, ...) NW_LOG((core).get_logger(), networld::LogLevel::Error, (cat), (core).get_current_tick(), (fmt) __VA_OPT__(,) __VA_ARGS__)
-
+#define NW_LOG_INFO(core, cat, ...)  NW_LOG((core).get_logger(), networld::LogLevel::Info,    (cat), __VA_ARGS__)
+#define NW_LOG_TRACE(core, cat, ...) NW_LOG((core).get_logger(), networld::LogLevel::Trace,   (cat), __VA_ARGS__)
+#define NW_LOG_DEBUG(core, cat, ...) NW_LOG((core).get_logger(), networld::LogLevel::Debug,   (cat), __VA_ARGS__)
+#define NW_LOG_WARN(core, cat, ...)  NW_LOG((core).get_logger(), networld::LogLevel::Warning, (cat), __VA_ARGS__)
+#define NW_LOG_ERROR(core, cat, ...) NW_LOG((core).get_logger(), networld::LogLevel::Error,   (cat), __VA_ARGS__)
 
 namespace networld {
     enum class LogLevel : uint8_t {
@@ -101,7 +100,7 @@ namespace networld {
     };
 
     class NetLogger {
-
+        std::atomic<uint32_t> current_tick_= 0;
         std::atomic<LogLevel> min_level_ = LogLevel::Info;
         std::atomic<LogCategory> enabled_categories_ = LogCategory::All;
         std::vector<std::unique_ptr<ILogSink>> sinks_;
@@ -113,18 +112,21 @@ namespace networld {
 
         void set_min_level(LogLevel level);
         void set_categories(LogCategory category);
+        void set_tick(uint32_t tick) {
+            current_tick_.store(tick, std::memory_order_relaxed);
+        }
         bool should_log(LogLevel level, LogCategory category) const;
 
         template <typename... Args>
-        void log(LogLevel level, LogCategory category, uint32_t tick,std::format_string<Args...> fmt, Args&&... args) {
+        void log(LogLevel level, LogCategory category, std::format_string<Args...> fmt, Args&&... args) {
             if (!should_log(level, category)) {
                 return;
             }
             std::string formatted = std::format(fmt, std::forward<Args>(args)...);
-            log_raw(level, category, tick, formatted);
+            log_raw(level, category, formatted);
         }
 
-        void log_raw(LogLevel level, LogCategory category, uint32_t tick, std::string_view msg);
+        void log_raw(LogLevel level, LogCategory category, std::string_view msg);
 
         void flush();
 

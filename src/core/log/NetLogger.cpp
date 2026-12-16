@@ -38,9 +38,9 @@ namespace networld {
         return true;
     }
 
-    void NetLogger::log_raw(LogLevel level, LogCategory category, uint32_t tick, std::string_view msg) {
+    void NetLogger::log_raw(LogLevel level, LogCategory category, std::string_view msg) {
         if (!should_log(level, category)) return;
-
+        const uint32_t tick = current_tick_.load(std::memory_order_relaxed);
         LogEntry entry{ level, category, tick, std::string(msg) };
         std::lock_guard lock(mtx_);
         for (const auto& sink : sinks_) {

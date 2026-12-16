@@ -35,7 +35,7 @@ namespace networld {
         if (!is_open()) return;
 
         file_ << NetLogger::format_entry(entry) << "\n";
-        if (entry.level >= LogLevel::Warning) {
+        if (entry.level >= LogLevel::Info) {
             file_.flush();
         }
     }

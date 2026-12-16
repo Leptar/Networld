@@ -26,7 +26,7 @@ bool GodotUdpTransport::open_as_host(uint16_t port) {
 
     Error err = udp->bind(port);
     if (err == OK && logger_) {
-        NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport, 0,
+        NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport,
                "[UDP] Host demarre sur le port {}", port);
     }
     return err == OK;
@@ -41,7 +41,7 @@ bool GodotUdpTransport::open_as_client(const std::string& host_ip, uint16_t port
     udp->bind(0);
     udp->set_dest_address(target_ip, target_port);
     if (logger_) {
-        NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport, 0,
+        NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport,
                "[UDP] Client connecte a {}:{}", host_ip, port);
     }
     return true;
@@ -84,7 +84,7 @@ void GodotUdpTransport::poll() {
                 conn_pkt.channel = networld::NetChannel::RELIABLE_EVENTS;
                 rx_queue.push(conn_pkt);
                 if (logger_) {
-                    NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport, 0,
+                    NW_LOG(*logger_, networld::LogLevel::Info, networld::LogCategory::Transport,
                            "[UDP] Nouveau client {} depuis {}", assigned_id, key);
                 }
 

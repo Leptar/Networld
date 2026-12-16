@@ -117,6 +117,7 @@ namespace networld {
         stop();
         packet_dispatcher_ = PacketDispatcher{};
         current_tick_ = 0;
+        net_logger_.set_tick(0);
         if (!transport_->open_as_host(port)) return false;
         role_ = std::make_unique<ServerRole>(mode);
         role_->on_start(*this);
@@ -128,6 +129,7 @@ namespace networld {
         stop();
         packet_dispatcher_ = PacketDispatcher{};
         current_tick_ = 0;
+        net_logger_.set_tick(0);
         if (!transport_->open_as_client(host_ip, port)) return false;
         role_ = std::make_unique<ClientRole>();
         role_->on_start(*this);
@@ -165,17 +167,18 @@ namespace networld {
                     break;
                 case NetEvent::DATA :
                     if (!packet_dispatcher_.dispatch(pkt.sender_peer_id, pkt.payload)) {
-                        printf("NetWorldCore::step case Data: error packet dispatcher\n");
+                        NW_LOG_ERROR(*this, LogCategory::Core, "NetWorldCore::step case Data: error packet dispatcher\n");
                     }
                     break;
                 default:
-                    printf("Bro wtf ?");
+                    NW_LOG_ERROR(*this, LogCategory::Core, "[NetWorldCore::step][Default]: Unknown pkt.event\n");
                     break;
             }
         }
 
         // avance sim
         current_tick_++;
+        net_logger_.set_tick(current_tick_);
         if (role_) role_->on_fixed_tick(*this, delta_time);
         ecs_.run_pipeline(sim_pipeline_, delta_time);
 
