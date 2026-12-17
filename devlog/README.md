@@ -6,13 +6,12 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 
 ## 📌 Point de Reprise Rapide (À mettre à jour en fin de session)
 
-- **Dernière mise à jour :** `2026-12-15` (`Networld` : `implement-logger` `f5c27da` local · `QuicNet` : `dev` `0fc13ba`)
-- **État actuel :** **Étape 3A (QUIC) terminée** ; **Étape 3B — Bloc 1 (`NetLogger` + Sinks) en cours (WIP)** sur la branche locale `implement-logger` (non poussée) : `NetLogger`, `ILogSink`, `StdoutSink`, `FileSink`, `RingBufferSink`, `GodotSink`, option SCons `logging=auto|yes|no` (`NETWORLD_ENABLE_LOGGING`) et câblage `NetWorldCore`/`INetTransport`/`NetWorld`/Transports sont codés.
-- **À faire immédiatement à la reprise (fin Bloc 1 Étape 3B — 4D & 4E) :**
-  1. [ ] Migrer les 3 derniers logs (`printf` dans [NetworldCore.cpp](../src/core/NetworldCore.cpp) et `ERR_PRINT` dans [Networld.cpp](../src/godot/Networld.cpp)).
-  2. [ ] Compiler en `scons target=template_debug`, corriger les erreurs de compilation restantes, et tester dans Godot (console + `FileSink` dans `user://logs/`).
-  3. [ ] Compiler en `scons target=template_release` (shipping, `NETWORLD_ENABLE_LOGGING=0`) et vérifier zéro erreur / warning (`unused variable`), puis push.
-  4. [ ] Enchaîner sur la suite de l'**Étape 3B** : passe C++20 moderne sur `src/core/` + documentation Doxygen.
+- **Dernière mise à jour :** `2026-12-16` (`Networld` : `dev` `b177c0a` · `QuicNet` : `dev` `0fc13ba`)
+- **État actuel :** **Étape 3A (QUIC) terminée** ; **Étape 3B presque bouclée** sur `dev` (`b177c0a`) : `NetLogger` + 4 sinks (`Stdout`, `File`, `RingBuffer`, `Godot`) validés en jeu avec suivi automatique du tick, et toute la codebase (`src/core/` + `src/godot/`) documentée en Doxygen (`Doxyfile`, 0 warning/erreur) avec commentaires anglais.
+- **À faire immédiatement à la reprise (fin Étape 3B → Étape 3C) :**
+  1. [ ] **Passe de modernisation C++20 sur `src/core/`** (`requires` sur `InputPayload`, `constexpr`/`noexcept` sur `Vec3`/`Quat`, `[[nodiscard]]`, `std::string_view`, uniformisation gardes d'inclusion) + validation `scons target=template_release` (shipping 0-log).
+  2. [ ] **Étape 3C — Implémenter `NetRPC`** : `PacketId::RPC` / `RpcMsg`, `RpcRegistry`, routage `ServerRole` / `ClientRole` (ownership + `HostMode::LISTEN` + traduction d'IDs) et pont Godot (`var_to_bytes` / `bytes_to_var`) + validation en jeu dans `demo/`.
+  3. [ ] **Suite Étape 3C — Briques Godot C++** : `NetSpawner`, `NetEntity`, `NetSynchronizer`.
 
 ---
 
@@ -21,7 +20,7 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | Fichier | Description |
 | :--- | :--- |
 | **[00_ARCHITECTURE_COMPLETE.md](./00_ARCHITECTURE_COMPLETE.md)** | **Bilan complet du projet (2 Nov → 12 Nov 2026)** : Architecture `Core` vs `Godot`, explication détaillée de chaque fichier, schémas Mermaid (Flux, Sérialisation SoA, Boucle `step`), et choix techniques. |
-| **[ARCHITECTURE_V0_1.md](./ARCHITECTURE_V0_1.md)** | **Plan Directeur v0.1.0 (mis à jour le 8 Déc 2026)** : Écosystème 4 dépôts (`Networld`, `GodotNetworld`, `QuicNet`, `QuicNetworkGodot`), architecture 3 couches, QUIC, `INetPhysics`, feuille de route en 4 étapes et contrats validés. |
+| **[ARCHITECTURE_V0_1.md](./ARCHITECTURE_V0_1.md)** | **Plan Directeur v0.1.0 (mis à jour le 16 Déc 2026)** : Écosystème 4 dépôts (`Networld`, `GodotNetworld`, `QuicNet`, `QuicNetworkGodot`), architecture 3 couches, QUIC, `INetPhysics`, `NetLogger`, contrats `NetRPC` et feuille de route en 4 étapes. |
 | **[01_2026-11-13_transport_multi_clients.md](./01_2026-11-13_transport_multi_clients.md)** | **Session #01 (13 Nov 2026)** : Transport UDP multi-clients par `peer_id`, broadcast, timeouts et événements `NetEvent` sur `network-logic`. |
 | **[02_2026-11-14_stream_et_packet_dispatcher.md](./02_2026-11-14_stream_et_packet_dispatcher.md)** | **Session #02 (14 Nov 2026)** : Migration C++20 (`SConstruct`), concepts (`NetStream.h`), `StreamWriter`/`StreamReader` et `PacketDispatcher`. |
 | **[03_2026-11-16_netmessage_et_sync_entites.md](./03_2026-11-16_netmessage_et_sync_entites.md)** | **Session #03 (16 Nov 2026)** : Messages `NetMessage.h`, câblage `PacketDispatcher`/`NetEvent` dans `NetWorldCore`, mapping d'IDs Flecs et signaux Godot (`entity_spawned`/`entity_despawned`). |
@@ -38,6 +37,7 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[14_2026-12-08_extraction_repo_quicnet.md](./14_2026-12-08_extraction_repo_quicnet.md)** | **Session #14 (8 Déc 2026)** : Extraction du cœur QUIC C++ pur dans le dépôt autonome `QuicNet` (`SConscript`, scripts CMake `/MT`), migration & validation `QuicNetworkGodot`, et ajout du submodule `thirdparty/QuicNet` dans `Networld`. |
 | **[15_2026-12-10_integration_quic_net_transport.md](./15_2026-12-10_integration_quic_net_transport.md)** | **Session #15 (9–10 Déc 2026)** : Fin de l'Étape 3A — modernisation `INetTransport` (`std::span`), option SCons `use_quic`, `QuicNetTransport`, enregistrement `"QUIC"` + certificats `ProjectSettings` et validation en jeu. |
 | **[16_2026-12-15_systeme_logging_netlogger.md](./16_2026-12-15_systeme_logging_netlogger.md)** | **Session #16 (15 Déc 2026)** : Début Étape 3B — `NetLogger` + `ILogSink` (`StdoutSink`, `FileSink`, `RingBufferSink`, `GodotSink`), switch shipping `NETWORLD_ENABLE_LOGGING` et câblage `Core`/`NetWorld`/Transports (WIP). |
+| **[17_2026-12-16_finalisation_netlogger_et_doxygen.md](./17_2026-12-16_finalisation_netlogger_et_doxygen.md)** | **Session #17 (16 Déc 2026)** : Finalisation `NetLogger` (macros MSVC, tick atomique, flush `FileSink`), documentation Doxygen complète (`src/core/` + `src/godot/`, `Doxyfile`, commentaires anglais) et contrats `NetRPC`. |
 | **[TEMPLATE_DEVLOG.md](./TEMPLATE_DEVLOG.md)** | **Modèle de session** à copier-coller à chaque nouvelle session de code (`01_YYYY-MM-DD_sujet.md`, `02_...`). |
 
 ---
@@ -63,7 +63,8 @@ Bienvenue dans le dossier **Devlog** de **Networld**. Ce dossier te permet de ga
 | **[#14](./14_2026-12-08_extraction_repo_quicnet.md)** | `2026-12-08` | `~2h 00m` | Extraction du dépôt C++ pur `QuicNet` (`SConscript`, `build_deps.ps1` `/MT`), migration `QuicNetworkGodot` validée & ajout submodule dans `Networld` | 🟢 Terminé — `QuicNet` prêt dans les 2 repos (`dev` `926179b`/`ed0570b`) |
 | **[#15](./15_2026-12-10_integration_quic_net_transport.md)** | `2026-12-09` → `2026-12-10` | `~2 sessions` | Modernisation `INetTransport` (`std::span`), build `use_quic`, `QuicNetTransport` & certificats `ProjectSettings` validés en jeu | 🟢 Terminé — Étape 3A complète (`dev` `26e9fa6`) |
 | **[#16](./16_2026-12-15_systeme_logging_netlogger.md)** | `2026-12-15` | `~6h 30m` | Système de logging `NetLogger` + `ILogSink` (`Stdout`, `File`, `RingBuffer`, `Godot`), switch shipping `NETWORLD_ENABLE_LOGGING` & intégration | 🟡 WIP Étape 3B (`implement-logger` `f5c27da` local — 4D/4E à finaliser) |
-| *#17* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `17_YYYY-MM-DD_titre.md`* | *—* |
+| **[#17](./17_2026-12-16_finalisation_netlogger_et_doxygen.md)** | `2026-12-16` | `~6h 20m` | Finalisation `NetLogger` (tick auto, `FileSink`, MSVC), doc Doxygen complète + commentaires anglais (`Doxyfile`) & contrats `NetRPC` | 🟢 Terminé (`dev` `b177c0a` — reste passe C++20 Core puis `NetRPC`) |
+| *#18* | *À venir* | *—* | *Copier `TEMPLATE_DEVLOG.md` vers `18_YYYY-MM-DD_titre.md`* | *—* |
 
 ---
 

@@ -1,8 +1,8 @@
 # Architecture & Plan Directeur — Networld v0.1.0
 
-> **Date :** `2026-11-21` *(mis à jour le `2026-12-10`)*  
-> **Statut :** 📐 Plan v3 — Étapes 1, 2 & 3A terminées (`QuicNetTransport` fonctionnel sur `thirdparty/QuicNet`), prêt pour Étape 3B (`INetLogger`, passe C++20 & Doxygen)  
-> **Point d'avancement :** Post-session #15 ([15_2026-12-10_integration_quic_net_transport.md](./15_2026-12-10_integration_quic_net_transport.md))  
+> **Date :** `2026-11-21` *(mis à jour le `2026-12-16`)*  
+> **Statut :** 📐 Plan v4 — Étapes 1, 2 & 3A terminées ; Étape 3B presque bouclée (`NetLogger` + 4 sinks + Doxygen 1.18.0 validés, reste passe C++20 `src/core/`), prêt pour Étape 3C (`NetRPC`)  
+> **Point d'avancement :** Post-session #17 ([17_2026-12-16_finalisation_netlogger_et_doxygen.md](./17_2026-12-16_finalisation_netlogger_et_doxygen.md))  
 > **Objectif :** Poser les frontières propres entre la librairie C++ (`Networld`), son plugin Godot (`GodotNetworld`), le cœur QUIC C++ pur (`QuicNet`) et son wrapper Godot (`QuicNetworkGodot`) avant d'empiler QUIC, RPC et Gameplay Framework.
 
 ---
@@ -201,10 +201,10 @@ Chaque étape doit laisser le projet **compilable, testable et fonctionnel** :
 - [x] Implémenter [QuicNetTransport](../src/godot/transport/QuicNetTransport.h) dans `src/godot/transport/` + option de build `use_quic=yes/no` dans [SConstruct](../SConstruct) via `SConscript("thirdparty/QuicNet/SConscript", ...)`.
 - [x] Valider Dedicated (`--headless`) + Listen-Server + Clients sur QUIC (avec `ProjectSettings` certificats et fix handshake `client_connected_`).
 
-### Étape 3B — Observabilité (`INetLogger`), Passe C++20 Moderne & Documentation Doxygen
-- [ ] Implémenter `INetLogger` + `StdoutLogger` dans `src/core/` et `GodotLogger` dans `src/godot/`, puis migrer les logs existants.
-- [ ] Passe de nettoyage C++20 moderne sur `src/core/` (`requires` sur `InputPayload`, `std::string_view`, `constexpr`/`noexcept` sur `Vec3`/`Quat`, `[[nodiscard]]`, uniformisation nommage & gardes d'inclusion).
-- [ ] Documenter les interfaces publiques du Core au format Doxygen (sur le modèle de [INetPhysics.h](../src/core/physics/INetPhysics.h)).
+### Étape 3B — Observabilité (`NetLogger`), Passe C++20 Moderne & Documentation Doxygen
+- [x] Implémenter `NetLogger` + `ILogSink` (`StdoutSink`, `FileSink`, `RingBufferSink`) dans `src/core/log/` et `GodotSink` dans `src/godot/log/`, switch compile-time shipping `NETWORLD_ENABLE_LOGGING`, suivi atomique du tick, et migrer les logs existants.
+- [ ] Passe de nettoyage C++20 moderne sur `src/core/` (`requires` sur `InputPayload`, `constexpr`/`noexcept`/`operator== = default` sur `Vec3`/`Quat`, `std::span` dans `deserialize_buffer`, `std::string_view`, `[[nodiscard]]`, uniformisation gardes `NETWORLD_*` & placement de `NetRegistry`/`NetBatch`/`serialize_batch`/`deserialize_buffer` dans `namespace networld`) + validation `template_release`.
+- [x] Documenter toutes les interfaces publiques (`src/core/` + `src/godot/`) au format Doxygen, traduire les commentaires en anglais et configurer `Doxyfile` (génération validée à 0 warning/erreur).
 
 ### Étape 3C — `NetRPC` & Briques Godot (Couche 2)
 - [ ] Implémenter `NetRPC` (format wire `PacketId::RPC`, routage `Server` / `Owner` / `Multicast`, contrôle d'ownership, fiable via QUIC Streams ou non fiable via Datagrams).
@@ -266,3 +266,31 @@ Basés sur l'audit de `QuicNetworkGodot` et l'extraction du dépôt autonome **`
    - Sous-module `thirdparty/QuicNet` dans `Networld` exposant son propre `SConscript` partagé + scripts de build CMake `scripts/build_deps.ps1` (runtime MSVC `/MT` pour compatibilité `godot-cpp`) et `scripts/build_deps.sh` (`-fPIC` sous Linux).
    - Option SCons dans [SConstruct](../SConstruct) : `use_quic=yes/no` (avec `SConscript("thirdparty/QuicNet/SConscript", variant_dir="build/thirdparty/QuicNet", duplicate=0, exports="env")` + define `NETWORLD_USE_QUIC`).
    - Configuration TLS (`cert_path`, `key_path`, `alpn`, `verify_peer` pour dev vs prod) encapsulée dans `QuicConfig` côté `QuicNetTransport` / Godot — jamais exposée dans `INetTransport`.
+
+---
+
+## 8. Contrats Préparés pour l'Étape 3C (`NetRPC`)
+
+Pour garder `NetWorldCore` 100 % indépendant de Godot tout en offrant une API RPC ergonomique côté GDScript/C#/C++, le système `NetRPC` s'appuie sur les 4 contrats suivants :
+
+1. **Contrat Wire (`PacketId::RPC = 7` dans [NetMessage.h](../src/core/net/NetMessage.h)) :**
+   - `enum class RpcTarget : uint8_t { SERVER = 0, OWNER = 1, MULTICAST = 2, PEER = 3 };`
+   - `enum class RpcPermission : uint8_t { OWNER_ONLY = 0, ANY_PEER = 1, SERVER_ONLY = 2 };`
+   - `struct RpcMsg { uint64_t target_entity_id = 0; uint16_t rpc_id = 0; RpcTarget target = RpcTarget::SERVER; std::vector<uint8_t> payload; };`
+   - `target_entity_id == 0` désigne un RPC global (session/world) ; sinon il porte l'ID **serveur** de l'entité ciblée (`ClientRole` traduit automatiquement `local_entity_id ↔ server_entity_id` via ses tables de mapping).
+
+2. **Contrat Sécurité, Canal & `HostMode::LISTEN` :**
+   - Chaque RPC enregistré déclare `{ RpcTarget target, NetChannel channel, RpcPermission permission }`.
+   - Côté `ServerRole`, un RPC `SERVER` avec `OWNER_ONLY` vérifie `NetOwnership::owner_peer_id == sender_peer_id` avant exécution (anti-cheat) ; un RPC rejeté est logué via `NW_LOG_WARN(..., LogCategory::Rpc, ...)`.
+   - Canal au choix par RPC : `NetChannel::RELIABLE_EVENTS` (QUIC Stream, défaut pour actions critiques) ou `NetChannel::UNRELIABLE_STATE` (QUIC Datagram, effets cosmétiques).
+   - En `HostMode::LISTEN`, tout RPC destiné à `PEER_SERVER` (ou un `MULTICAST` incluant l'hôte) s'exécute directement en local sans sérialisation réseau inutile.
+
+3. **Contrat Registre Core (`RpcRegistry` + `NetWorldCore` + `INetRole`) :**
+   - `struct RpcContext { NetWorldCore& core; uint32_t sender_peer_id; uint64_t entity_id; };`
+   - Enregistrement : `core.register_rpc(uint16_t rpc_id, RpcConfig cfg, RpcHandler handler)`.
+   - Envoi : `core.send_rpc(uint64_t entity_id, uint16_t rpc_id, std::span<const uint8_t> payload)` et `core.send_rpc_to_peer(uint32_t target_peer_id, uint64_t entity_id, uint16_t rpc_id, std::span<const uint8_t> payload)`.
+   - Routage intégré dans `ServerRole` et `ClientRole` via `PacketDispatcher::register_handler<RpcMsg>(...)`.
+
+4. **Contrat Pont Godot (`NetWorld`) :**
+   - Exposition GDScript/C# via `register_rpc(...)` / `send_rpc(entity_id, rpc_id, args: Array)` (ou signal `rpc_received`).
+   - Sérialisation des arguments `Variant` entièrement encapsulée côté Godot (`UtilityFunctions::var_to_bytes` / `bytes_to_var`), `NetWorldCore` ne manipulant que des octets bruts.
