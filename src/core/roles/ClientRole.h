@@ -13,8 +13,12 @@
 
 namespace networld {
 
+    /** @brief Squared distance threshold above which remote entity interpolation snaps immediately. */
     constexpr float SNAP_DIST = 100.0f;
 
+    /**
+     * @brief Client-side networking role handling server snapshots, entity interpolation, and input prediction/reconciliation.
+     */
     class ClientRole : public INetRole {
 
         struct PendingInput {
@@ -24,14 +28,14 @@ namespace networld {
         };
         uint32_t local_peer_id_ = PEER_NONE;
         bool welcome_received_ = false;
-        std::vector<SpawnEntityMsg> deferred_spawns_; // utile pour l'ordre udp
+        std::vector<SpawnEntityMsg> deferred_spawns_; // Buffers spawns arriving before WelcomeMsg (UDP ordering)
 
         std::deque<PendingInput> pending_inputs_;
         uint64_t next_input_seq = 0;
-        std::unordered_map<uint64_t, InputPayload> staged_local_inputs_; // local_entity_id -> payload du tick
+        std::unordered_map<uint64_t, InputPayload> staged_local_inputs_; // local_entity_id -> current tick payload
 
-        std::unordered_map<uint64_t, uint64_t> net_to_local_entities_; // (server_entity_id -> local_entity_id)
-        std::unordered_map<uint64_t, uint64_t> local_to_net_entities_; // (local_entity_id -> server_entity_id)
+        std::unordered_map<uint64_t, uint64_t> net_to_local_entities_; // server_entity_id -> local_entity_id
+        std::unordered_map<uint64_t, uint64_t> local_to_net_entities_; // local_entity_id -> server_entity_id
         uint32_t last_received_tick_ = 0;
 
         void apply_batches(NetWorldCore& core, const std::vector<NetBatch>& batches) const;
@@ -45,6 +49,6 @@ namespace networld {
         void on_fixed_tick(NetWorldCore &core, float fixed_dt) override;
         [[nodiscard]] uint32_t get_local_peer_id() const override { return local_peer_id_; }
     };
-} // networld
+} // namespace networld
 
 #endif //NETWORLD_CLIENTROLE_H

@@ -10,7 +10,7 @@ std::vector<NetBatch> deserialize_buffer(const uint8_t* data, size_t size) {
 
     size_t offset = 0;
 
-    // Boucle pour décoder tous les blocs d'archétypes présents dans le paquet
+    // Loop to decode all archetype batch blocks present in the packet
     while (offset + 3 <= size) {
         NetBatch batch;
 
@@ -18,7 +18,7 @@ std::vector<NetBatch> deserialize_buffer(const uint8_t* data, size_t size) {
         offset += 2;
 
         size_t entities_bytes = entity_count * sizeof(uint64_t);
-        if (offset + entities_bytes + 1 > size) break; // Protection contre paquet tronqué
+        if (offset + entities_bytes + 1 > size) break; // Guard against truncated packets
 
         batch.entities.resize(entity_count);
         std::memcpy(batch.entities.data(), data + offset, entities_bytes);

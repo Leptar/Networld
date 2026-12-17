@@ -15,6 +15,9 @@
 
 namespace godot {
 
+    /**
+     * @brief Godot PhysicsServer3D implementation of INetPhysics for kinematic motion tests, raycasts, and shape casts.
+     */
     class GodotPhysicsBridge : public networld::INetPhysics {
         struct BodyEntry {
             RID body_rid;
@@ -40,7 +43,12 @@ namespace godot {
         GodotPhysicsBridge();
         ~GodotPhysicsBridge() override;
 
+        /**
+         * @brief Binds the bridge and all tracked bodies to a Godot 3D physics space RID.
+         * @param space_rid Valid World3D space RID, or an invalid RID to detach.
+         */
         void set_space(const RID& space_rid);
+        /** @brief Returns the currently bound Godot 3D physics space RID. */
         [[nodiscard]] RID get_space() const {return space_rid_;}
 
         uint64_t create_body(const networld::PhysicsShapeDesc &shape, uint32_t collision_layer, uint32_t collision_mask) override;

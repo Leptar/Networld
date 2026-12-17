@@ -10,6 +10,12 @@
 #include <vector>
 #include "NetBatch.h"
 
+/**
+ * @brief Decodes one or more serialized NetBatch blocks from a contiguous byte buffer.
+ * @param data Pointer to the serialized SoA buffer.
+ * @param size Buffer length in bytes.
+ * @return Vector of decoded NetBatch instances (stops gracefully on truncated data).
+ */
 std::vector<NetBatch> deserialize_buffer(const uint8_t* data, size_t size);
 
 #endif //NETWORLD_DESERIALIZATION_H

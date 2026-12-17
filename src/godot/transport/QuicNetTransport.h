@@ -14,10 +14,16 @@
 #include "quicnet/QuicServerCore.h"
 #include "quicnet/QuicClientCore.h"
 
+/**
+ * @brief TLS certificate and private key paths required to host a QUIC server.
+ */
 struct QuicConfig {
     std::string cert_path, key_path;
 };
 
+/**
+ * @brief QUIC transport implementation wrapping QuicNet (reliable streams + unreliable datagrams).
+ */
 class QuicNetTransport : public networld::INetTransport {
 
     enum class NET_MODE : uint8_t {

@@ -13,32 +13,42 @@
 
 namespace networld {
 
+    /**
+     * @brief Queued client input awaiting authoritative simulation on the server.
+     */
     struct PendingServerInput {
         uint64_t seq = 0;
         uint64_t target_entity_id = 0;
         InputPayload payload{};
     };
-    static constexpr size_t MAX_PAYLOAD_INPUTS = 16;
+    static constexpr size_t MAX_PAYLOAD_INPUTS = 16; ///< Maximum buffered input commands per peer.
 
+    /**
+     * @brief Authoritative server-side networking role managing peer sessions, input processing, and SoA state broadcasts.
+     */
     class ServerRole : public INetRole {
 
         HostMode mode_ = HostMode::LISTEN;
         std::unordered_set<uint32_t> connected_peers_;
 
         std::unordered_map<uint32_t, std::deque<PendingServerInput>> peer_input_queues_;
-        std::unordered_map<uint32_t, uint64_t> last_received_seq_; // anti doublon
-        std::unordered_map<uint32_t, uint64_t> last_ack_seq_; // last seq simulé
+        std::unordered_map<uint32_t, uint64_t> last_received_seq_; // Duplicate/out-of-order guard
+        std::unordered_map<uint32_t, uint64_t> last_ack_seq_;      // Last simulated input sequence per peer
 
-        std::unordered_map<uint64_t, InputPayload> host_local_inputs_; // LISTEN MODE ONLY
+        std::unordered_map<uint64_t, InputPayload> host_local_inputs_; // Listen-host mode only
 
         NetBatch extract_batch(const NetWorldCore& core, const flecs::iter& it) const;
 
-        // pre-Query pour l'Egress réseau
+        // Cached ECS query for network state egress
         flecs::query<Position3D, Rotation3D, Velocity3D> sync_query_;
 
         float sync_accumulator_ = 0.0f;
 
     public:
+        /**
+         * @brief Constructs a server role in either LISTEN or DEDICATED host mode.
+         * @param mode Hosting mode (defaults to HostMode::LISTEN).
+         */
         explicit ServerRole(HostMode mode = HostMode::LISTEN) : mode_(mode) {}
 
         void on_start(NetWorldCore &core) override;
@@ -54,6 +64,6 @@ namespace networld {
             return mode_ == HostMode::LISTEN ? PEER_SERVER : PEER_NONE;
         }
     };
-} // networld
+} // namespace networld
 
 #endif //NETWORLD_SERVERROLE_H

@@ -13,19 +13,26 @@
 
 namespace networld {
 
+    /** @brief Trivially copyable demo movement input payload (2D horizontal direction + jump flag). */
     struct DemoMoveInput {
         float dir_x = 0.0f;
         float dir_z = 0.0f;
         uint8_t jump = 0;
     };
 
-    inline constexpr float PLAYER_MOVE_SPEED = 5.0f;
-    inline constexpr float PLAYER_TURN_SPEED = 12.0f;
-    inline constexpr float PLAYER_GRAVITY = 9.8f;
-    inline constexpr float PLAYER_JUMP_SPEED = 5.0f;
-    inline constexpr float FLOOR_NORMAL_Y = 0.7f;
-    inline constexpr int MAX_SLIDE_ITERATIONS = 4;
+    inline constexpr float PLAYER_MOVE_SPEED = 5.0f;    ///< Horizontal movement speed in m/s.
+    inline constexpr float PLAYER_TURN_SPEED = 12.0f;   ///< Yaw interpolation responsiveness.
+    inline constexpr float PLAYER_GRAVITY = 9.8f;       ///< Downward gravity acceleration in m/s^2.
+    inline constexpr float PLAYER_JUMP_SPEED = 5.0f;    ///< Initial upward jump velocity in m/s.
+    inline constexpr float FLOOR_NORMAL_Y = 0.7f;       ///< Minimum collision normal Y component considered walkable floor.
+    inline constexpr int MAX_SLIDE_ITERATIONS = 4;      ///< Maximum move-and-slide collision iterations per tick.
 
+    /**
+     * @brief Demo entity simulation callback performing kinematic move-and-slide with gravity and jumping.
+     * @param e Flecs entity being simulated.
+     * @param input Sequenced player input payload containing a DemoMoveInput.
+     * @param sim Execution context providing timestep and physics backend access.
+     */
     inline void simulate_demo_player (flecs::entity e, const InputPayload& input, const SimContext& sim) {
         DemoMoveInput move{};
         if (!input.read_as(move)) return;
@@ -45,7 +52,7 @@ namespace networld {
 
 
 
-        // speed horizontal + rotation
+        // Horizontal velocity & yaw rotation
         Vec3 dir{};
         if (std::isfinite(move.dir_x) && std::isfinite(move.dir_z)) {
             float norm = std::sqrt(move.dir_x * move.dir_x + move.dir_z * move.dir_z);
@@ -60,7 +67,7 @@ namespace networld {
         vel->value.x = dir.x * PLAYER_MOVE_SPEED;
         vel->value.z = dir.z * PLAYER_MOVE_SPEED;
 
-        //gravity
+        // Apply gravity
         vel->value.y -= PLAYER_GRAVITY * sim.dt;
 
         Vec3 remaining = vel->value * sim.dt;
@@ -88,7 +95,7 @@ namespace networld {
             remaining = res.remainder - res.collision_normal * rn;
         }
 
-        //jump
+        // Jump when grounded
         if (move.jump != 0 && on_floor) {
             vel->value.y = PLAYER_JUMP_SPEED;
         }

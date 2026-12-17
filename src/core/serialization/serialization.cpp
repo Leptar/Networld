@@ -11,21 +11,21 @@ std::vector<uint8_t> serialize_batch(const NetBatch& batch) {
     uint16_t entity_count = static_cast<uint16_t>(batch.entities.size());
     if (entity_count == 0) return buffer;
 
-    // nombre d'entités (2 octets Big-Endian)
+    // Entity count (2 bytes big-endian)
     buffer.push_back((entity_count >> 8) & 0xFF);
     buffer.push_back(entity_count & 0xFF);
 
-    // copie du tableau d'IDs d'entités (64 bits chacun)
+    // Copy entity ID array (64-bit each)
     size_t entity_block_size = entity_count * sizeof(uint64_t);
     size_t current_size = buffer.size();
     buffer.resize(current_size + entity_block_size);
     std::memcpy(buffer.data() + current_size, batch.entities.data(), entity_block_size);
 
-    // nombre de colonnes
+    // Column count
     uint8_t column_count = static_cast<uint8_t>(batch.columns.size());
     buffer.push_back(column_count);
 
-    // écriture de chaque colonne (NetID + Taille + Payload brut)
+    // Write each column (NetID + Element size + Raw payload)
     for (const NetColumn& col : batch.columns) {
         buffer.push_back((col.net_id >> 8) & 0xFF);
         buffer.push_back(col.net_id & 0xFF);

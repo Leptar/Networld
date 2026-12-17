@@ -7,11 +7,15 @@
 #include "core/log/NetLogger.h"
 
 namespace godot {
+    /**
+     * @brief Log sink forwarding NetLogger entries to Godot's console and Debugger (print, WARN_PRINT, ERR_PRINT).
+     */
     class GodotSink final : public networld::ILogSink {
 
     public:
+        /** @brief Routes a formatted log entry to Godot's corresponding output macro based on severity. */
         void write(const networld::LogEntry& entry) override;
     };
-} // godot
+} // namespace godot
 
 #endif //NETWORLD_GODOTSINK_H

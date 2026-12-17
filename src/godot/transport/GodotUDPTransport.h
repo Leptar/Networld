@@ -15,8 +15,11 @@
 
 using namespace godot;
 
-constexpr uint64_t PEER_TIMEOUT = 5000; // ms
+constexpr uint64_t PEER_TIMEOUT = 5000; ///< Peer inactivity timeout in milliseconds before disconnecting.
 
+/**
+ * @brief Endpoint metadata tracked by GodotUdpTransport for each connected client.
+ */
 struct ClientInfo {
     uint32_t peer_id;
     String ip;
@@ -24,6 +27,9 @@ struct ClientInfo {
     uint64_t last_seen_ms;
 };
 
+/**
+ * @brief Lightweight UDP transport backend built on Godot's PacketPeerUDP.
+ */
 class GodotUdpTransport : public networld::INetTransport {
 
     Ref<PacketPeerUDP> udp;

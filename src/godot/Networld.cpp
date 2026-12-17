@@ -43,7 +43,7 @@ std::unique_ptr<INetTransport> NetWorld::create_transport() {
             return entry.factory();
         }
     }
-    // sécurité au cas ou le nom n'est pas trouvé
+    // Fallback if the configured transport name is not registered
     NW_LOG_ERROR(core_, LogCategory::Transport, "[NetWorld::create_transport] Transport not found : Fallback on Godot UDP.");
     return std::make_unique<GodotUdpTransport>();
 
@@ -53,7 +53,7 @@ void NetWorld::_configure_logging() {
 #if NETWORLD_ENABLE_LOGGING
     ProjectSettings *ps = ProjectSettings::get_singleton();
 
-    // booléen : activer/désactiver l'écriture fichier
+    // Boolean setting: enable or disable file logging
     const String log_to_file_path = "network/networld/log_to_file";
     if (!ps->has_setting(log_to_file_path)) {
         ps->set_setting(log_to_file_path, false);
@@ -65,7 +65,7 @@ void NetWorld::_configure_logging() {
     bool_info["type"] = Variant::BOOL;
     ps->add_property_info(bool_info);
 
-    // set dossier : où écrire les .log
+    // Directory setting: destination folder for .log files
     const String log_dir_path = "network/networld/log_dir";
     if (!ps->has_setting(log_dir_path)) {
         ps->set_setting(log_dir_path, "user://logs");
@@ -78,7 +78,7 @@ void NetWorld::_configure_logging() {
     dir_info["hint"] = PROPERTY_HINT_DIR;
     ps->add_property_info(dir_info);
 
-    // Brancher les sinks (on remplace StdoutSink par GodotSink + RingBufferSink)
+    // Attach sinks (replace default StdoutSink with GodotSink + RingBufferSink)
     core_.get_logger().clear_sinks();
     core_.get_logger().add_sink(std::make_unique<GodotSink>());
 
@@ -86,7 +86,7 @@ void NetWorld::_configure_logging() {
     ring_buffer_sink_ = ring.get();
     core_.get_logger().add_sink(std::move(ring));
 
-    // FileSink uniquement hors éditeur et si activé
+    // Attach FileSink only outside the editor and when explicitly enabled
     const bool log_to_file = ps->get_setting(log_to_file_path);
     if (log_to_file && !Engine::get_singleton()->is_editor_hint()) {
         const String global_dir = ps->globalize_path(ps->get_setting(log_dir_path));
@@ -203,7 +203,7 @@ void NetWorld::_physics_process(double p_delta) {
         emit_signal("peer_disconnected", peer);
     }
 
-    // signal for dispawned entity
+    // Signal for despawned entities
     std::vector<uint64_t> despawned_entities = core_.get_despawned_entities();
     core_.clear_despawned_entities();
     for (auto peer : despawned_entities) {
@@ -246,7 +246,7 @@ void NetWorld::set_entity_position(uint64_t entity_id, const Vector3 &pos) {
 }
 
 NetWorld::NetWorld() {
-    ERR_FAIL_COND(networld_ != nullptr); // tout le temps vrai vu que je le set dans register et donc au demarrage de l'editeur
+    ERR_FAIL_COND(networld_ != nullptr); // Guard against duplicate singleton instantiation
     networld_ = this;
 
     ProjectSettings *ps = ProjectSettings::get_singleton();
@@ -257,7 +257,7 @@ NetWorld::NetWorld() {
     }
     ps->set_initial_value(setting_path, "Godot UDP");
 
-    // options pour le menu déroulant de l'éditeur
+    // Options for the editor dropdown menu
     String hint_string = "";
     for (size_t i = 0; i < transport_registry_.size(); ++i) {
         if (i > 0) hint_string += ",";
@@ -266,9 +266,9 @@ NetWorld::NetWorld() {
 
     Dictionary prop_info;
     prop_info["name"] = setting_path;
-    prop_info["type"] = Variant::STRING; // On utilise un String
+    prop_info["type"] = Variant::STRING; // Stored as a String enum
     prop_info["hint"] = PROPERTY_HINT_ENUM;
-    prop_info["hint_string"] = hint_string; // par ex: "Godot UDP,Steam,ENet"
+    prop_info["hint_string"] = hint_string; // e.g. "Godot UDP,QUIC,Steam,ENet"
     ps->add_property_info(prop_info);
 
 #ifdef NETWORLD_USE_QUIC

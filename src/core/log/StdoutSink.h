@@ -8,12 +8,17 @@
 
 namespace networld {
 
+    /**
+     * @brief Fallback pure-C++ log sink writing Info/Debug/Trace to stdout and Warning/Error to stderr.
+     */
     class StdoutSink final : public ILogSink {
     public:
+        /** @brief Writes a formatted log entry to std::cout or std::cerr based on severity. */
         void write(const LogEntry &entry) override;
+        /** @brief Flushes both std::cout and std::cerr. */
         void flush() override;
     };
 
-} // networld
+} // namespace networld
 
 #endif //STDOUTSINK_H

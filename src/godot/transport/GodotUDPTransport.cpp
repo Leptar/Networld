@@ -37,7 +37,7 @@ bool GodotUdpTransport::open_as_client(const std::string& host_ip, uint16_t port
     target_ip = String(host_ip.c_str());
     target_port = port;
 
-    // Le client se bind sur un port aleatoire et cible le Host
+    // Bind client to an ephemeral port and target the host
     udp->bind(0);
     udp->set_dest_address(target_ip, target_port);
     if (logger_) {
@@ -69,7 +69,7 @@ void GodotUdpTransport::poll() {
 
             if (it == clients_to_id.end()) {
 
-                // nouveau client
+                // New client connected
                 uint32_t assigned_id = next_peer_id++;
                 ClientInfo client_info;
                 client_info.peer_id = assigned_id;
@@ -77,7 +77,7 @@ void GodotUdpTransport::poll() {
                 client_info.port = port;
                 client_info.last_seen_ms = timestamp;
 
-                //paquet de connection
+                // Connection event packet
                 networld::NetPacket conn_pkt;
                 conn_pkt.sender_peer_id = assigned_id;
                 conn_pkt.event = networld::NetEvent::CONNECTED;
@@ -88,7 +88,7 @@ void GodotUdpTransport::poll() {
                            "[UDP] Nouveau client {} depuis {}", assigned_id, key);
                 }
 
-                // ajout dans les listes
+                // Register client in lookup maps
                 clients_by_id[assigned_id] = client_info;
                 clients_to_id[key] = assigned_id;
                 p.sender_peer_id = assigned_id;
@@ -107,7 +107,7 @@ void GodotUdpTransport::poll() {
         rx_queue.push(p);
     }
 
-    // gestion timeout
+    // Handle peer timeouts
     if (is_host) {
         uint64_t timestamp = Time::get_singleton()->get_ticks_msec();
         std::vector<uint32_t> to_disconnect;
@@ -138,17 +138,17 @@ void GodotUdpTransport::poll() {
 bool GodotUdpTransport::send(uint32_t target_peer_id, networld::NetChannel channel, std::span<const uint8_t> data) {
     if (data.size() == 0) return false;
 
-    // Préparer le PackedByteArray Godot une seule fois
+    // Prepare the Godot PackedByteArray once
     PackedByteArray godot_array;
     godot_array.resize(data.size());
     std::memcpy(godot_array.ptrw(), data.data(), data.size());
 
-    // client : toujours vers l'hôte
+    // Client: always send to the host
     if (!is_host) {
         udp->set_dest_address(target_ip, target_port);
         return udp->put_packet(godot_array) == OK;
     }
-    // serveur broadcast
+    // Server broadcast
     if (target_peer_id == networld::PEER_BROADCAST) {
         bool all_ok = true;
         for (const auto& pair : clients_by_id) {
@@ -160,7 +160,7 @@ bool GodotUdpTransport::send(uint32_t target_peer_id, networld::NetChannel chann
         }
         return all_ok;
     }
-    // Serveur cible un client (target_peer_id > 1)
+    // Server unicast to a specific client (target_peer_id > 1)
     auto it = clients_by_id.find(target_peer_id);
     if (it != clients_by_id.end()) {
         const ClientInfo& client = it->second;
@@ -168,7 +168,7 @@ bool GodotUdpTransport::send(uint32_t target_peer_id, networld::NetChannel chann
         return udp->put_packet(godot_array) == OK;
     }
 
-    // Client introuvable
+    // Target client not found
     return false;
 }
 

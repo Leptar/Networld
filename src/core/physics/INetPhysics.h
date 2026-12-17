@@ -11,12 +11,19 @@
 
 namespace networld {
 
+    /** @brief Axis-aligned box collision shape defined by its half-extents. */
     struct BoxShape { Vec3 half_extents{0.5f, 0.5f, 0.5f}; };
+    /** @brief Sphere collision shape defined by its radius. */
     struct SphereShape { float radius = 0.5f; };
+    /** @brief Capsule collision shape defined by its radius and total height. */
     struct CapsuleShape { float radius = 0.5f; float height = 2.0f; };
 
+    /** @brief Variant holding any supported collision shape descriptor. */
     using PhysicsShapeDesc = std::variant<BoxShape, SphereShape, CapsuleShape>;
 
+    /**
+     * @brief Result of a swept motion test or shape cast query.
+     */
     struct MotionResult {
         bool collided = false;
         Vec3 travel{};
@@ -27,6 +34,9 @@ namespace networld {
         float depth = 0.0f;
     };
 
+    /**
+     * @brief Result of a world-space raycast query.
+     */
     struct RaycastHit {
         bool hit = false;
         Vec3 point{};
@@ -34,35 +44,38 @@ namespace networld {
         uint64_t collider_id = 0;
     };
 
+    /**
+     * @brief Abstract physics backend interface decoupling simulation queries from the host engine.
+     */
     class INetPhysics {
         public:
         virtual ~INetPhysics() = default;
 
         /**
-         * create the body in the networld physics
-         * @param shape form of shape to create
-         * @param collision_layer layer where it needs to collide
-         * @param collision_mask mask to filter collision
-         * @return body_handle : id return by the world after created
+         * @brief Creates a kinematic collision body in the physics world.
+         * @param shape Collision shape descriptor.
+         * @param collision_layer Bitmask of collision layers this body belongs to.
+         * @param collision_mask Bitmask of collision layers this body collides against.
+         * @return Opaque non-zero handle identifying the created body, or 0 on failure.
          */
         virtual uint64_t create_body(
             const PhysicsShapeDesc& shape, uint32_t collision_layer = 0, uint32_t collision_mask = 0xFFFFFFFFu) = 0;
 
         /**
-         * destroy the body(body_handle) in the networld physics
-         * @param body_handle body's id to destroy
+         * @brief Destroys a previously created physics body.
+         * @param body_handle Handle returned by create_body().
          */
         virtual void destroy_body(uint64_t body_handle) = 0;
 
         /**
-         * test a motion in certain context
-         * @param body_handle body's id
-         * @param from_pos starting position
-         * @param from_rot starting rotation
-         * @param motion direction
-         * @param out_result Motion struct result of test motion
-         * @param margin margin value of motion
-         * @return bool if test passed or abort
+         * @brief Sweeps a body along a motion vector and reports the first collision encountered.
+         * @param body_handle Handle of the body to test.
+         * @param from_pos Starting world-space position.
+         * @param from_rot Starting world-space orientation.
+         * @param motion Desired displacement vector.
+         * @param[out] out_result Populated with travel, remainder, and collision contact details.
+         * @param margin Recovery/collision margin in meters.
+         * @return True if a collision occurred, false otherwise.
          */
         virtual bool test_motion(
             uint64_t body_handle,
@@ -73,25 +86,25 @@ namespace networld {
             float margin = 0.001f) = 0;
 
         /**
-         * cast a ray from a point to another
-         * @param from starting position
-         * @param to end position
-         * @param collision_mask mask to know what to ignore or not
-         * @param hit hit result
-         * @return bool if test passed or abort
+         * @brief Casts a ray between two world-space points.
+         * @param from Ray origin.
+         * @param to Ray destination.
+         * @param collision_mask Bitmask filtering which collision layers can be hit.
+         * @param[out] hit Populated with impact point, normal, and collider ID on hit.
+         * @return True if the ray hit a collider, false otherwise.
          */
         virtual bool raycast(const Vec3& from, const Vec3& to, uint32_t collision_mask, RaycastHit& hit) = 0;
 
         /**
-         * cast a shape from a position and rotation to a direction
-         * @param shape type of shape
-         * @param from_pos starting position
-         * @param from_rot starting rotation
-         * @param motion direction
-         * @param collision_mask mask to know what to ignore or not
-         * @param out_result result from motion cast
-         * @param margin margin value for motion
-         * @return bool if test passed or abort
+         * @brief Sweeps an arbitrary collision shape along a motion vector without requiring a persistent body.
+         * @param shape Collision shape descriptor to sweep.
+         * @param from_pos Starting world-space position.
+         * @param from_rot Starting world-space orientation.
+         * @param motion Desired displacement vector.
+         * @param collision_mask Bitmask filtering which collision layers can be hit.
+         * @param[out] out_result Populated with travel, remainder, and collision details.
+         * @param margin Collision margin in meters.
+         * @return True if a collision occurred, false otherwise.
          */
         virtual bool shapecast(
             const PhysicsShapeDesc& shape,
@@ -102,6 +115,6 @@ namespace networld {
             MotionResult& out_result,
             float margin = 0.001f) = 0;
     };
-}
+} // namespace networld
 
 #endif //NETWORLD_INETPHYSICS_H

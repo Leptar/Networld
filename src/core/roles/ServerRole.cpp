@@ -15,7 +15,7 @@ namespace networld {
         const flecs::iter_t* c_it = it.c_ptr();
         const auto entity_count = static_cast<uint16_t>(c_it->count);
 
-        // Copie des IDs d'entités Flecs vers le vecteur uint64_t neutre
+        // Copy Flecs entity IDs into a neutral uint64_t vector
         batch.entities.resize(entity_count);
         std::memcpy(batch.entities.data(), c_it->entities, entity_count * sizeof(uint64_t));
 
@@ -116,7 +116,7 @@ namespace networld {
                 ownership.owner_peer_id,
                 pos.value,
                 rot.value,
-                false // un client qui arrive ne possède pas encore d'entité pré-existante, donc pas de prediction pour l'instant
+                false // Newly joining clients do not own pre-existing entities, so prediction is disabled
             };
             auto bytes = encode_packet(msg);
             core.get_transport()->send(peer_id, NetChannel::RELIABLE_EVENTS, bytes);
@@ -142,7 +142,7 @@ namespace networld {
         if (sync_accumulator_ < NET_SYNC_INTERVAL) return;
         sync_accumulator_ = std::fmod(sync_accumulator_, NET_SYNC_INTERVAL);
 
-        // broadcast le sync state msg pour les autres clients
+        // Broadcast state sync snapshot to connected clients
         StateSyncMsg sync_msg;
         sync_msg.tick = core.get_current_tick();
 

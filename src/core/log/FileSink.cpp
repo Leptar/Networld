@@ -4,7 +4,7 @@
 
 #include "FileSink.h"
 #include <chrono>
-// Helper local dans FileSink.cpp
+// Local cross-platform helper for retrieving the current process ID
 #ifdef _WIN32
 #include <process.h>
     static int current_pid() { return _getpid(); }

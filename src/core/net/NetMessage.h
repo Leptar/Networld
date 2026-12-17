@@ -18,15 +18,19 @@
 
 namespace networld {
 
+    /**
+     * @brief Wire-level packet type identifiers prepended to every encoded NetMessage.
+     */
     enum class PacketId : std::uint8_t {
-        KNOCK = 1,
-        SPAWN_ENTITY = 2,
-        DESPAWN_ENTITY = 3,
-        STATE_SYNC = 4,
-        INPUT = 5,
-        WELCOME = 6,
+        KNOCK = 1,          ///< Client-to-server handshake/knock packet.
+        SPAWN_ENTITY = 2,   ///< Server-to-client entity spawn instruction.
+        DESPAWN_ENTITY = 3, ///< Server-to-client entity despawn instruction.
+        STATE_SYNC = 4,     ///< Server-to-client SoA state snapshot.
+        INPUT = 5,          ///< Client-to-server player input command.
+        WELCOME = 6,        ///< Server-to-client connection acknowledgement with assigned peer ID and tick.
     };
 
+    /** @brief Empty client handshake packet used to announce presence to the server. */
     struct KnockMsg {
         static constexpr PacketId PACKET_ID = PacketId::KNOCK;
 
@@ -38,6 +42,7 @@ namespace networld {
     };
     static_assert(NetMessage<KnockMsg>);
 
+    /** @brief Server-to-client message instructing clients to spawn a replicated entity. */
     struct SpawnEntityMsg {
         static constexpr PacketId PACKET_ID = PacketId::SPAWN_ENTITY;
 
@@ -72,6 +77,7 @@ namespace networld {
     };
     static_assert(NetMessage<SpawnEntityMsg>);
 
+    /** @brief Server-to-client message instructing clients to destroy a replicated entity. */
     struct DespawnEntityMsg {
         static constexpr PacketId PACKET_ID = PacketId::DESPAWN_ENTITY;
         uint64_t entity_Id = 0;
@@ -89,6 +95,7 @@ namespace networld {
     };
     static_assert(NetMessage<DespawnEntityMsg>);
 
+    /** @brief Server-to-client snapshot carrying SoA component batches, server tick, and last acked input sequence. */
     struct StateSyncMsg {
         static constexpr PacketId PACKET_ID = PacketId::STATE_SYNC;
         uint32_t tick = 0;
@@ -129,6 +136,7 @@ namespace networld {
     };
     static_assert(NetMessage<StateSyncMsg>);
 
+    /** @brief Client-to-server message carrying a sequenced input payload for a predicted entity. */
     struct InputMsg {
         static constexpr PacketId PACKET_ID = PacketId::INPUT;
         uint64_t seq = 0;
@@ -159,6 +167,7 @@ namespace networld {
     };
     static_assert(NetMessage<InputMsg>);
 
+    /** @brief Server-to-client handshake reply assigning the client's peer ID and current server tick. */
     struct WelcomeMsg {
         static constexpr PacketId PACKET_ID = PacketId::WELCOME;
         uint32_t assigned_peer_id = 0;

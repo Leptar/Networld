@@ -7,6 +7,11 @@
 #include "INetPhysics.h"
 
 namespace networld {
+    /**
+     * @brief No-op fallback physics backend that never reports collisions and applies full unrestricted motion.
+     *
+     * Used by default in headless/pure-C++ environments until a real engine physics bridge is attached.
+     */
     class DefaultKinematicsPhysics final : public INetPhysics {
         uint64_t next_handle_ = 1;
     public:

@@ -59,7 +59,7 @@ namespace networld {
 
         physics_ = std::make_unique<DefaultKinematicsPhysics>();
 
-        // Nettoyage automatique du corps physique à la destruction / despawn de l'entité
+        // Automatically clean up the physics body when an entity is destroyed or despawned
         ecs_.observer<PhysicsBody>("CleanupPhysicsBody")
             .event(flecs::OnRemove)
             .each([this](PhysicsBody& body) {
@@ -69,7 +69,7 @@ namespace networld {
                 }
             });
 
-        // step pour l'interpolation (disable par defaut)
+        // Advance visual interpolation for remote entities
         ecs_.system<InterpolationState>("InterpolateViews")
             .kind(flecs::OnUpdate)
             .each([](flecs::iter& it, size_t /*index*/, InterpolationState& interp) {
@@ -81,7 +81,7 @@ namespace networld {
                 interp.visual_rot = Quat::nlerp(interp.prev_rot, interp.target_rot, t);
             });
 
-        // collect view intepolates (un peu pareil que collect view)
+        // Collect interpolated visual transforms for host-engine sync
         ecs_.system<const InterpolationState, const ExternalView>("CollectInterpolatedViewUpdates")
             .kind(flecs::PostUpdate)
             .each([this](flecs::entity e, const InterpolationState& interp, const ExternalView& v) {
@@ -153,11 +153,11 @@ namespace networld {
     void NetWorldCore::step_simulation(float delta_time) {
         if (!transport_) return;
 
-        // INGRESS : Réseau -> Désérialisation pure -> Application au NetWorld
+        // INGRESS: Network -> Pure deserialization -> Apply to NetWorld
         transport_->poll();
         NetPacket pkt;
         while (transport_->recv(pkt)) {
-            // je check les events du packet pour voir comment traiter le packet
+            // Dispatch based on packet event type
             switch (pkt.event) {
                 case NetEvent::CONNECTED :
                     if (role_) role_->on_peer_connected(*this, pkt.sender_peer_id);
@@ -176,13 +176,13 @@ namespace networld {
             }
         }
 
-        // avance sim
+        // Advance fixed simulation
         current_tick_++;
         net_logger_.set_tick(current_tick_);
         if (role_) role_->on_fixed_tick(*this, delta_time);
         ecs_.run_pipeline(sim_pipeline_, delta_time);
 
-        // EGRESS : Extraction NetWorld -> Sérialisation pure -> Réseau
+        // EGRESS: NetWorld extraction -> Pure serialization -> Network
         if (role_) role_->on_egress(*this, delta_time);
     }
 
